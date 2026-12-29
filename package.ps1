@@ -11,8 +11,8 @@ try {
     if($html.Contains('@@')){throw 'Not all guide pictures were inserted.'}
     Copy-Item -LiteralPath '.\lib\YamlDotNet.LICENSE.txt' -Destination '.\YamlDotNet.LICENSE.txt' -Force
     [IO.File]::WriteAllText("$PSScriptRoot\快速上手.html",$html,[Text.UTF8Encoding]::new($false))
-    $release='VPN-switch-2.0-win-x64.zip'
-    $code='VPN-switch-2.0-source.zip'
+    $release='VPN-switch-2.1-win-x64.zip'
+    $code='VPN-switch-2.1-source.zip'
     $files=@('VPN-switch.exe','YamlDotNet.LICENSE.txt','快速上手.html','恢复系统代理.cmd','README.md','验证记录.md')
     Compress-Archive -LiteralPath $files -DestinationPath $release -CompressionLevel Optimal -Force
     Compress-Archive -LiteralPath @('src','tests','docs','lib','README.md','build.ps1','package.ps1','恢复系统代理.cmd','验证记录.md') -DestinationPath $code -CompressionLevel Optimal -Force

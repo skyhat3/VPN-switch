@@ -228,8 +228,8 @@
      <Grid Margin="20,0">
       <StackPanel Orientation="Horizontal">
        <RadioButton Name="Tab4" Content="线路管理" Style="{StaticResource Tab}"/>
-       <RadioButton Name="Tab0" Content="分流规则" IsChecked="True" Style="{StaticResource Tab}"/>
        <RadioButton Name="Tab1" Content="流量看板" Style="{StaticResource Tab}"/>
+       <RadioButton Name="Tab0" Content="分流规则" IsChecked="True" Style="{StaticResource Tab}"/>
        <RadioButton Name="Tab2" Content="常用预设" Style="{StaticResource Tab}"/>
        <RadioButton Name="Tab3" Content="规则试算" Style="{StaticResource Tab}"/>
       </StackPanel>
@@ -297,22 +297,28 @@
      </ScrollViewer>
     </Grid>
     <Grid Name="View1" Visibility="Collapsed" Grid.Row="1" Margin="20,0,20,8">
-     <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition Height="49"/><RowDefinition Height="*"/><RowDefinition Height="38"/></Grid.RowDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition Height="46"/><RowDefinition Height="44"/><RowDefinition Height="*"/><RowDefinition Height="34"/></Grid.RowDefinitions>
      <UniformGrid Name="Totals" Columns="4" Margin="-5,12,-5,0"/>
-     <Grid Grid.Row="1">
-      <StackPanel Orientation="Horizontal">
-       <ComboBox Name="Outlet" Height="31" Width="201" Margin="0,0,9,0"/>
-       <TextBox Name="Search" Height="31" Width="155" Tag="搜索程序或域名"/>
-       <CheckBox Name="Detail" Margin="14,0,0,0" Content="按网站展开" IsChecked="True"/>
-       <CheckBox Name="Live" Margin="10,0,0,0" Content="仅活跃"/>
-       <CheckBox Name="Proxied" Margin="10,0,0,0" Content="仅代理"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-       <Button Name="DirectApp" Content="程序直连" Height="30" Padding="10,0" IsEnabled="False"/>
-       <Button Name="DirectWeb" Content="网站直连" Height="30" Padding="10,0" Margin="7,0,0,0" IsEnabled="False"/>
-      </StackPanel>
-     </Grid>
-     <Grid Grid.Row="2">
+     <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+      <ComboBox Name="Outlet" Height="31" Width="201" Margin="0,0,9,0"/>
+      <TextBox Name="Search" Height="31" Width="155" Tag="搜索程序或域名"/>
+      <CheckBox Name="Detail" Margin="14,0,0,0" Content="按网站展开" IsChecked="True"/>
+      <CheckBox Name="Live" Margin="10,0,0,0" Content="仅活跃"/>
+      <CheckBox Name="Proxied" Margin="10,0,0,0" Content="仅代理"/>
+     </StackPanel>
+     <Border Grid.Row="2" Background="#F4F8FA" BorderBrush="#DCE7EE" BorderThickness="1" CornerRadius="7" Padding="11,0" Margin="0,0,0,7">
+      <Grid VerticalAlignment="Center">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock Name="FlowRuleHint" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" Text="选中下方连接后，可一键修改程序或网站的分流出口（支持右键快捷切换）"/>
+       <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <TextBlock Text="改走" Style="{StaticResource Small}" Margin="0,0,7,0"/>
+        <ComboBox Name="BoardTarget" Height="30" Width="168" Margin="0,0,8,0"/>
+        <Button Name="DirectApp" Content="改程序出口" Height="30" Padding="10,0" IsEnabled="False"/>
+        <Button Name="DirectWeb" Content="改网站出口" Height="30" Padding="10,0" Margin="7,0,0,0" IsEnabled="False"/>
+       </StackPanel>
+      </Grid>
+     </Border>
+     <Grid Grid.Row="3">
       <DataGrid Name="Traffic" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" RowHeight="32" FontSize="13" CanUserSortColumns="False" CanUserReorderColumns="False" BorderThickness="0" SelectionMode="Single" CanUserResizeRows="False" HorizontalScrollBarVisibility="Disabled" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EBF0F3" Background="White" Foreground="#234455">
        <DataGrid.Columns>
         <DataGridTextColumn Header="程序" Width="1.45*" ElementStyle="{StaticResource Cell}" Binding="{Binding App}"/>
@@ -327,7 +333,7 @@
       </DataGrid>
       <TextBlock Name="TrafficEmpty" Text="启动后，这里会显示经过 VPN-switch 的连接。" Foreground="#657C8C" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="0,26,0,0"/>
      </Grid>
-     <TextBlock Name="TrafficNote" Grid.Row="3" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Name="TrafficNote" Grid.Row="4" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis"/>
     </Grid>
     <ScrollViewer Name="View2" Grid.Row="1" Margin="15,11,10,12" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
      <UniformGrid Name="Presets" Columns="2"/>

@@ -13,6 +13,8 @@ namespace SwitchDesk {
         public bool TestRunning {get{return Running;}}
         public Config TestActive {get{return active;}}
         public Task TestChange(string key) {return Choose(key,false);}
+        public void TestSyncActions() {SetActions(null);}
+        public Task TestRemoveBoardRule(string kind,string value) {return RemoveBoardRule(kind,value);}
         public Task SampleNow(){return Tick();}
         public Task LoadTest() {return ReadCatalog(false);}
     }
@@ -53,9 +55,20 @@ namespace SwitchDesk {
                 desk.Draft.Upsert(livePreset);
                 desk.Draft.Choices[livePreset.Id]=pNodes[pNodes.Length>1?1:0].Id;
                 desk.CatalogData.LoadPreset(livePreset);
+                desk.TestSyncActions();
                 Click(desk.B("Save"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"save live preset");
                 var psw=desk.TestChange(livePreset.Id);WaitFor(()=>psw.IsCompleted,"preset hot switch");
                 Ok(desk.TestActive.Primary==livePreset.Id && fake.Writes==1,"live preset switch hot-reloads without extra proxy write");
+                desk.SelectTab(1);desk.UpdateBoard();
+                var tgrid=desk.UI<DataGrid>("Traffic");tgrid.SelectedIndex=0;
+                desk.UI<ComboBox>("BoardTarget").SelectedIndex=Array.IndexOf(desk.Draft.Targets,livePreset.Id);
+                Click(desk.B("DirectApp"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"board live app rule");
+                Ok(desk.UI<RadioButton>("Tab1").IsChecked==true && desk.TestActive.Items.First().Kind=="app" &&
+                   desk.TestActive.Items.First().Value=="tests.exe" && desk.TestActive.Items.First().To==livePreset.Id && fake.Writes==1,
+                   "traffic board live app rule hot-reloads on same tab without proxy write");
+                var rm=desk.TestRemoveBoardRule("app","tests.exe");WaitFor(()=>rm.IsCompleted,"board remove rule");
+                Ok(!desk.TestActive.Items.Any(x=>x.Kind=="app" && x.Value=="tests.exe") && fake.Writes==1,
+                   "traffic board rule removal hot-reloads without extra proxy write");
                 Click(desk.B("Power"));
                 Ok(!desk.TestRunning && fake.Current.Same(before) && fake.Writes==2,"WPF stop restores test state");
                 desk.UI<ComboBox>("Scope").SelectedIndex=1;

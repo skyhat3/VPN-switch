@@ -119,6 +119,21 @@ namespace SwitchDesk {
                 Click(desk.B("Save"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"save with preset");
                 var withPreset=testStore.Get<Config>("universal");withPreset.Validate();
                 Ok(withPreset.PresetsOf(officeId).Single().Id==preset.Id && withPreset.Primary==preset.Id,"preset persists across save and reload");
+                var tabHost=(StackPanel)desk.UI<RadioButton>("Tab1").Parent;
+                Ok(tabHost.Children.IndexOf(desk.UI<RadioButton>("Tab1"))<tabHost.Children.IndexOf(desk.UI<RadioButton>("Tab0")),"traffic board tab placed before routing rules tab");
+                desk.SelectTab(1);
+                desk.UI<ComboBox>("Outlet").SelectedIndex=0;
+                desk.UpdateBoard();
+                var boardGrid=desk.UI<DataGrid>("Traffic");
+                boardGrid.SelectedIndex=0;
+                int presetTargetIdx=Array.IndexOf(desk.Draft.Targets,preset.Id);
+                desk.UI<ComboBox>("BoardTarget").SelectedIndex=presetTargetIdx;
+                Click(desk.B("DirectWeb"));
+                Click(desk.B("DirectApp"));
+                var pickedFlow=boardGrid.SelectedItem as Flow;
+                Ok(desk.UI<RadioButton>("Tab1").IsChecked==true,"traffic board rule edit stays on traffic board tab");
+                Ok(desk.Draft.Items.Any(x=>x.Kind=="web" && x.Value==pickedFlow.Host && x.To==preset.Id) &&
+                   desk.Draft.Items.Any(x=>x.Kind=="app" && x.Value==pickedFlow.App && x.To==preset.Id),"traffic board assigns preset outlet to website and app");
             }finally{
                 desk.W.Close();desk.Cleanup();
                 testStore.Remove("universal");

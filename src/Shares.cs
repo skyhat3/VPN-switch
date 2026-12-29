@@ -111,7 +111,7 @@ namespace SwitchDesk {
                 for(int i=0;i<4;i++){
                     cancel.ThrowIfCancellationRequested();
                     var req=(HttpWebRequest)WebRequest.Create(uri);
-                    req.Method="GET";req.UserAgent="clash.meta/1.19 (VPN-switch/2.0)";
+                    req.Method="GET";req.UserAgent="clash.meta/1.19 (VPN-switch/2.1)";
                     req.AllowAutoRedirect=false;req.KeepAlive=false;req.UseDefaultCredentials=false;
                     req.Timeout=13000;req.ReadWriteTimeout=12000;
                     req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;

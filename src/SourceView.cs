@@ -18,8 +18,21 @@ namespace SwitchDesk {
             return s!=null && s.IsPreset?"↳ "+s.Title:Draft.Name(key);
         }
         void SetActions(string preferred) {
-            actions=Draft.Targets; C("Action").ItemsSource=actions.Select(LineLabel).ToArray();
+            var oldBoard=C("BoardTarget");
+            string prevBoard=oldBoard!=null && oldBoard.SelectedIndex>=0 && oldBoard.SelectedIndex<actions.Length?actions[oldBoard.SelectedIndex]:"D";
+            actions=Draft.Targets;
+            var captions=actions.Select(LineLabel).ToArray();
+            C("Action").ItemsSource=captions;
             C("Action").SelectedIndex=Math.Max(0,Array.IndexOf(actions,preferred));
+            if(oldBoard!=null) {
+                syncBoardTarget=true;
+                try {
+                    oldBoard.ItemsSource=captions;
+                    int idx=Array.IndexOf(actions,prevBoard);
+                    oldBoard.SelectedIndex=idx>=0?idx:Math.Max(0,Array.IndexOf(actions,"D"));
+                } finally {syncBoardTarget=false;}
+                StyleBoardTarget();
+            }
         }
         void SetupSources() {
             B("PickCore").Click+=(s,e)=>Safe(PickCore);

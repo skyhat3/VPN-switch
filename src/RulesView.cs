@@ -1,9 +1,11 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace SwitchDesk {
@@ -11,7 +13,7 @@ namespace SwitchDesk {
         void AddText() {
             Safe(()=>{AddItems(Inputs.Batch(T("Input").Text,CurrentAction));T("Input").Clear();});
         }
-        internal void AddItems(List<Item> items) {
+        int UpsertRuleItems(List<Item> items,bool focusRulesTab) {
             var next=Draft.Copy();int unique=0;
             foreach(var r in items) {
                 var old=next.Items.FirstOrDefault(v=>v.Key==r.Key);
@@ -20,8 +22,15 @@ namespace SwitchDesk {
             }
             next.Validate();
             Draft.Items=next.Items;Changed();
-            SelectTab(0);RenderRules();
-            UI<ScrollViewer>("ListScroll").ScrollToTop();
+            RenderRules();
+            if(focusRulesTab) {
+                SelectTab(0);
+                UI<ScrollViewer>("ListScroll").ScrollToTop();
+            } else SelectFlow();
+            return unique;
+        }
+        internal void AddItems(List<Item> items) {
+            int unique=UpsertRuleItems(items,true);
             Note("新增 "+unique+" 条，更新 "+(items.Count-unique)+" 条。"+(Running?"点击「保存并应用」后生效。":"启动时生效。"),false);
         }
         void ShowPreset(Preset p) {
@@ -132,29 +141,138 @@ namespace SwitchDesk {
             };
             foreach(string k in new[]{"Detail","Live","Proxied"})K(k).Click+=(s,e)=>{if(K("Proxied").IsChecked==true && filterKey=="D")filterKey="";UpdateBoard();};
             T("Search").TextChanged+=(s,e)=>UpdateBoard();
+            C("BoardTarget").SelectionChanged+=(s,e)=>{
+                if(!loading && !syncBoardTarget){StyleBoardTarget();SelectFlow();}
+            };
             UI<DataGrid>("Traffic").SelectionChanged+=(s,e)=>SelectFlow();
-            B("DirectApp").Click+=(s,e)=>Direct(true);
-            B("DirectWeb").Click+=(s,e)=>Direct(false);
+            var grid=UI<DataGrid>("Traffic");
+            grid.PreviewMouseRightButtonDown+=(s,e)=>{
+                var dep=e.OriginalSource as DependencyObject;
+                while(dep!=null && !(dep is DataGridRow))dep=VisualTreeHelper.GetParent(dep);
+                var row=dep as DataGridRow;
+                if(row!=null){row.IsSelected=true;grid.SelectedItem=row.Item;}
+            };
+            grid.ContextMenu=new ContextMenu();
+            grid.ContextMenuOpening+=(s,e)=>OpenTrafficMenu(grid,e);
+            B("DirectApp").Click+=async(s,e)=>await ApplySelectedBoardRule(true);
+            B("DirectWeb").Click+=async(s,e)=>await ApplySelectedBoardRule(false);
             B("ResetTotals").Click+=(s,e)=>{
                 meter.ResetTotals();T("Search").Clear();UpdateBoard();
                 if(Running)L("Speed").Text="↓ 0 B/s     ↑ 0 B/s      代理 0 B";
                 Note("已清空本工具的本次统计，不影响服务商账单和当前连接。",false);
             };
         }
+        bool syncBoardTarget;
+        string CurrentBoardTarget {
+            get {
+                int i=C("BoardTarget").SelectedIndex;
+                return i>=0 && i<actions.Length?actions[i]:"D";
+            }
+        }
+        void StyleBoardTarget() {
+            var box=C("BoardTarget");
+            string to=CurrentBoardTarget;
+            box.Foreground=to=="D"?Teal:to=="X"?Red:Brush("#405BAD");
+            box.Background=Brush(to=="D"?"#F0FAF7":to=="X"?"#FFF0EB":"#F0F3FE");
+            box.BorderBrush=Brush(to=="D"?"#D5EDE6":to=="X"?"#F2D3C9":"#D9E2FA");
+        }
+        void OpenTrafficMenu(DataGrid grid,ContextMenuEventArgs e) {
+            var flow=grid.SelectedItem as Flow;
+            bool canApp=flow!=null && flow.App!=Meter.Unknown && flow.App.EndsWith(".exe",StringComparison.OrdinalIgnoreCase);
+            string host=null;
+            if(flow!=null && K("Detail").IsChecked==true)try {host=Inputs.Domain(flow.Host);}catch {}
+            bool canWeb=host!=null;
+            if(!canApp && !canWeb){e.Handled=true;return;}
+            var menu=grid.ContextMenu;
+            menu.Items.Clear();
+            Action<bool,string> addSection=(isApp,val)=>{
+                string kind=isApp?"app":"web";
+                var existing=Draft.Items.FirstOrDefault(x=>x.Kind==kind && x.Value.Equals(val,StringComparison.OrdinalIgnoreCase));
+                var sub=new MenuItem{Header=(isApp?"程序 (":"网站 (")+val+") 改走"};
+                foreach(var t in Draft.Targets) {
+                    string target=t;
+                    var item=new MenuItem{Header=LineLabel(target),IsChecked=existing!=null && existing.On && existing.To==target};
+                    item.Click+=async(o,ev)=>await ApplyBoardRule(isApp,val,target);
+                    sub.Items.Add(item);
+                }
+                menu.Items.Add(sub);
+                if(existing!=null) {
+                    var rm=new MenuItem{Header=(isApp?"移除程序规则 (":"移除网站规则 (")+val+")",Foreground=Red};
+                    rm.Click+=async(o,ev)=>await RemoveBoardRule(kind,val);
+                    menu.Items.Add(rm);
+                }
+            };
+            if(canApp)addSection(true,flow.App);
+            if(canApp && canWeb)menu.Items.Add(new Separator());
+            if(canWeb)addSection(false,host);
+        }
         void SelectFlow() {
             var flow=UI<DataGrid>("Traffic").SelectedItem as Flow;
-            B("DirectApp").IsEnabled=flow!=null && flow.App!=Meter.Unknown && flow.App.EndsWith(".exe",StringComparison.OrdinalIgnoreCase);
-            bool isWeb=false;
-            if(flow!=null && K("Detail").IsChecked==true)try {Inputs.Domain(flow.Host);isWeb=true;}catch {}
-            B("DirectWeb").IsEnabled=isWeb;
+            bool canApp=flow!=null && flow.App!=Meter.Unknown && flow.App.EndsWith(".exe",StringComparison.OrdinalIgnoreCase);
+            string host=null;
+            if(flow!=null && K("Detail").IsChecked==true)try {host=Inputs.Domain(flow.Host);}catch {}
+            bool canWeb=host!=null;
+            B("DirectApp").IsEnabled=canApp;
+            B("DirectWeb").IsEnabled=canWeb;
+            string targetName=Draft==null?"直连":Draft.Name(CurrentBoardTarget);
+            B("DirectApp").ToolTip=canApp?"将程序 "+flow.App+" 改走「"+targetName+"」":"请先选中有效的程序连接";
+            B("DirectWeb").ToolTip=canWeb?"将网站 "+host+"（含子域名）改走「"+targetName+"」":"请开启「按网站展开」并选中域名连接";
+            var hint=L("FlowRuleHint");
+            if(flow==null) {
+                hint.Text="选中下方连接后，可一键修改程序或网站的分流出口（支持右键快捷切换）";
+                hint.ToolTip=hint.Text;return;
+            }
+            string obj=canApp && canWeb?flow.App+" · "+host:canApp?flow.App:canWeb?host:flow.Host;
+            string eff="";
+            if(Draft!=null && (canApp || canWeb)) {
+                try {
+                    var hit=Policy.Preview(Draft,canApp?flow.App:"",canWeb?host:"");
+                    string route=hit==null?Policy.Fallback(Draft):hit.To;
+                    eff=hit==null?"   ·   当前默认："+Draft.Name(route):"   ·   当前预计："+Draft.Name(route);
+                } catch {}
+            }
+            hint.Text="已选："+obj+eff;
+            hint.ToolTip=hint.Text;
         }
-        void Direct(bool app) {
+        async Task ApplySelectedBoardRule(bool app) {
             var row=UI<DataGrid>("Traffic").SelectedItem as Flow;
             if(row==null)return;
-            Safe(()=>{
-                AddItems(new List<Item>{app?new Item("app",Inputs.App(row.App),"D"):new Item("web",Inputs.Domain(row.Host),"D")});
-                Note((app?"已添加程序直连。网站与阻止规则仍优先。":"已添加网站直连，含其子域名。")+(Running?"请保存并应用。":"请保存设置。"),false);
-            });
+            await ApplyBoardRule(app,app?row.App:row.Host,CurrentBoardTarget);
+        }
+        async Task ApplyBoardRule(bool app,string rawValue,string to) {
+            if(busy || Draft==null || closing)return;
+            if(Policy.IsLine(to) && CatalogData.Current(Draft,to)==null) {
+                Note("「"+Draft.Name(to)+"」所选节点不可用，请先在「线路管理」重选。",true);return;
+            }
+            bool quick=Running && !dirty;
+            Item item;
+            try {
+                item=app?new Item("app",Inputs.App(rawValue),"D"):new Item("web",Inputs.Domain(rawValue),"D");
+                item.To=to;
+            } catch(Exception ex){Note(ex.Message,true);return;}
+            UpsertRuleItems(new List<Item>{item},false);
+            string objLabel=(app?"程序 ":"网站 ")+item.Value;
+            string routeLabel=Draft.Name(to);
+            if(quick) {
+                await SaveOrStart(false);
+                if(!dirty)Note("已将"+objLabel+"改走「"+routeLabel+"」并立即生效，旧连接已断开。"+(app?"（网站与阻止规则仍优先）":""),false);
+            } else {
+                Note("已将"+objLabel+"改为「"+routeLabel+"」。"+(app?"网站与阻止规则仍优先。":"含其子域名。")+(Running?"当前有其他未保存改动，请点击「保存并应用」。":"请保存设置或启动分流。"),false);
+            }
+        }
+        async Task RemoveBoardRule(string kind,string value) {
+            if(busy || Draft==null || closing)return;
+            var old=Draft.Items.FirstOrDefault(x=>x.Kind==kind && x.Value.Equals(value,StringComparison.OrdinalIgnoreCase));
+            if(old==null)return;
+            bool quick=Running && !dirty;
+            Draft.Items.Remove(old);Changed();RenderRules();SelectFlow();
+            string label=(kind=="app"?"程序 ":"网站 ")+old.Value;
+            if(quick) {
+                await SaveOrStart(false);
+                if(!dirty)Note("已移除"+label+"的分流规则并立即生效。",false);
+            } else {
+                Note("已移除"+label+"的分流规则。"+(Running?"当前有其他未保存改动，请点击「保存并应用」。":"请保存设置或启动分流。"),false);
+            }
         }
         bool syncFilter;
         string filterKey="";
@@ -188,15 +306,17 @@ namespace SwitchDesk {
                 shares[i].Text=i==0 || data[i]==0?"":share<0.1?"<0.1%":share.ToString("0.#")+"%";
             }
             var grid=UI<DataGrid>("Traffic");
-            var selected=grid.SelectedItem as Flow;
             var rows=meter.Rows(K("Detail").IsChecked==true,K("Live").IsChecked==true,T("Search").Text,K("Proxied").IsChecked==true,filterKey);
-            var scroll=grid.Template==null?null:grid.Template.FindName("DG_ScrollViewer",grid) as ScrollViewer;
-            var offset=scroll==null?0:scroll.VerticalOffset;
-            grid.ItemsSource=rows;
-            if(selected!=null)grid.SelectedItem=rows.FirstOrDefault(r=>r.Line==selected.Line ||
-                (K("Detail").IsChecked!=true && r.App==selected.App && r.Key==selected.Key));
-            if(scroll!=null && offset>0)scroll.ScrollToVerticalOffset(offset);
-            SelectFlow();
+            if(grid.ContextMenu==null || !grid.ContextMenu.IsOpen) {
+                var selected=grid.SelectedItem as Flow;
+                var scroll=grid.Template==null?null:grid.Template.FindName("DG_ScrollViewer",grid) as ScrollViewer;
+                var offset=scroll==null?0:scroll.VerticalOffset;
+                grid.ItemsSource=rows;
+                if(selected!=null)grid.SelectedItem=rows.FirstOrDefault(r=>r.Line==selected.Line ||
+                    (K("Detail").IsChecked!=true && r.App==selected.App && r.Key==selected.Key));
+                if(scroll!=null && offset>0)scroll.ScrollToVerticalOffset(offset);
+                SelectFlow();
+            }
             L("TrafficEmpty").Visibility=rows.Length>0?Visibility.Collapsed:Visibility.Visible;
             L("TrafficEmpty").Text=!Running && meter.Total==0?"启动后，这里会显示经过 VPN-switch 的连接。":"暂时没有符合条件的连接";
             L("TrafficNote").Text="合计 "+Meter.Size(meter.Total)+"    ·    代理 "+Meter.Size(meter.Proxied)+"    ·    活跃 "+meter.Active+

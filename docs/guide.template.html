@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
-<title>VPN-switch 2.0 · 快速上手</title>
+<title>VPN-switch 2.1 · 快速上手</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#182f3e;font:16px/1.8 "Microsoft YaHei UI",sans-serif}main{max-width:1010px;margin:0 auto;padding:30px 26px 64px}header{background:#142f40;color:white;border-radius:17px;padding:30px 36px}h1,h2,p{margin:0}h1{font-size:32px;font-weight:600;letter-spacing:.3px}header p{color:#d4e1e7}nav{margin-top:18px}a{color:#086a64}nav a{color:#70e4c8;margin-right:23px;text-decoration:none;font-weight:600}
 section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce6eb;border-radius:14px}h2{font-size:23px;line-height:1.45;margin-bottom:14px}h2 span{color:#008573;font-size:18px;margin-right:13px}p+p{margin-top:10px}b,strong{color:#026b62}img{display:block;margin:15px auto 0;width:100%;height:auto;border-radius:10px;border:1px solid #dae5ec}figcaption{color:#567181;font-size:14px;margin-top:7px}figure{margin:20px 0 0}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;border-bottom:1px solid #e3ebef;padding:10px 9px}th{background:#eff6f7}code,kbd{background:#eef4f6;padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}ol{padding-left:24px;margin:7px 0 17px}li{margin:6px 0}aside{background:#eaf8f4;padding:12px 17px;border-left:4px solid #0c907e;margin:16px 0 0}small{font-size:14px;color:#587081;display:block;margin-top:12px}footer{text-align:center;font-size:13px;margin-top:24px;color:#647988}
@@ -8,7 +8,7 @@ section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce
 
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}.pair figure{margin:0}figure.sm{max-width:650px;margin:auto}h3{font-size:17px;color:#134f59}img{height:auto} @media(max-width:790px){.pair{display:block}}
 </style></head><body><main>
-<header><h1>VPN-switch 2.0 · 通用版</h1>
+<header><h1>VPN-switch 2.1 · 通用版</h1>
 <p>一条订阅、一份文件或一个本机代理端口，都可以是一条线路。线路数量不再固定为三条。</p>
 <nav><a href="#add">接入线路</a><a href="#switch">切换和分流</a><a href="#meter">流量分配</a><a href="#help">更新与恢复</a></nav></header>
 <section id="add"><h2><span>01</span>＋ 添加线路</h2>
@@ -35,8 +35,8 @@ section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce
 <aside>优先级：阻止 → 本地地址 → 网站 → 程序 → 默认策略。同类自定义规则优先于预设。程序按进程文件名匹配，域名包含子域名，不按网页路径区分。</aside>
 <p style="margin-top:15px">仅控制经过本工具入口的连接，不是整机防火墙。部分游戏、UDP、自带代理或绕过系统设置的应用可能不受控。建议关闭其他客户端的 TUN 和系统代理守护，以免抢占或重复代理。</p>
 </section>
-<section id="meter"><h2><span>03</span>查看流量分配</h2>
-<p>「流量看板」可以按线路、程序或域名筛选，查看下载、上传和速度。勾选「仅代理」找出最消耗套餐的对象，选中一行就能添加直连规则，再保存并应用。</p>
+<section id="meter"><h2><span>03</span>查看流量分配并一键改规则</h2>
+<p>「流量看板」位于「分流规则」之前，可按线路、程序或域名筛选，查看下载、上传和速度。选中连接后，在快捷栏选择任意出口或预设节点（直连、跟随主线路、指定线路、阻止）即可一键修改程序或网站的分流规则，也支持右键菜单快捷切换或移除已有规则；运行中且无其他待保存改动时会立即热重载生效。</p>
 <figure><img src="data:image/png;base64,@@DASH@@" alt="流量看板示例"><figcaption>模拟数据。取消「按网站展开」即按程序和线路汇总。</figcaption></figure>
 <h3>线路再多，也能看清哪条用了多少</h3>
 <p>点「线路用量」查看本次会话各线路的使用量和占比。点击线路名称可以回到明细并自动筛选。</p>
@@ -46,5 +46,5 @@ section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce
 <p><b>更新链接：</b>选择「管理 → 更新此订阅」或「更新链接订阅」。失败保留上次缓存。更新后若原节点消失，请手动重选。改名不影响规则；移除仍被指定的线路须确认，其引用会改为「阻止」。</p>
 <p><b>停止：</b>关闭窗口或「停止并恢复」会尝试还原 Windows 代理。「收至托盘」继续运行。异常退出可重开工具或完全退出后双击「恢复系统代理.cmd」。如果使用了仅本地端口，请自行撤销目标程序里的代理设置。</p>
 <p><b>移到其他电脑：</b>需 Windows x64、.NET Framework 4.8 和兼容的 Mihomo 内核，无需 Python。在「线路管理」底部选择受信任的内核文件。设置和订阅缓存以当前 Windows 账号加密，不要从其他账号直接复制，重新导入即可。</p>
-<small>2.0 单独保存到 %LOCALAPPDATA%\VPN-switch\universal.bin。1.0 保留原设置，不要让两个版本同时运行。更多限制及格式说明见 README.md。</small>
-</section><footer>VPN-switch 2.0 · Windows x64 · 本页可离线查看</footer></main></body></html>
+<small>2.x 单独保存到 %LOCALAPPDATA%\VPN-switch\universal.bin。1.0 保留原设置，不要让两个版本同时运行。更多限制及格式说明见 README.md。</small>
+</section><footer>VPN-switch 2.1 · Windows x64 · 本页可离线查看</footer></main></body></html>
