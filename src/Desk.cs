@@ -183,12 +183,14 @@ namespace SwitchDesk {
         }
         void Hints() {
             if(Draft==null)return;
+            int realCount=Draft.Sources.Count(x=>!x.IsPreset);
+            int presetCount=Draft.Sources.Count-realCount;
             L("TabHint").Text=new[]{
                 "已启用 "+Draft.Items.Count(r=>r.On)+" 条   ·   网站优先于程序，阻止优先",
                 "按累计流量降序",
                 "点击名称查看范围，添加后可在分流规则中改出口",
                 "使用编辑中的规则   ·   不消耗订阅流量",
-                Draft.Sources.Count+" 条线路   ·   可拖入 YAML 或 TXT 文件"}[tab];
+                (presetCount>0?realCount+" 条来源 · "+presetCount+" 个预设":Draft.Sources.Count+" 条线路")+"   ·   可拖入 YAML 或 TXT 文件"}[tab];
         }
         void Note(string msg,bool error) {
             L("Message").Text=msg;L("Message").ToolTip=msg;
@@ -219,7 +221,10 @@ namespace SwitchDesk {
             if(on && !active.SystemMode)B("Power").Content="停止分流";
             B("Power").Background=Brush(on?"#FFD9CE":"#63E0C2");
             B("Save").Content=(on?"保存并应用":"保存设置")+(dirty?"  •":"");
-            if(tray!=null)tray.Text="VPN-switch  ·  "+(on?(active.OnlySelected?"默认直连":active.Name(active.Primary)):"未启动");
+            if(tray!=null) {
+                string tt="VPN-switch · "+(on?(active.OnlySelected?"默认直连":active.Name(active.Primary)):"未启动");
+                tray.Text=tt.Length>63?tt.Substring(0,63):tt;
+            }
             if(!on)L("Speed").Text="仅统计经过本机入口的流量";
         }
         async Task Choose(string key,bool viaTray) {

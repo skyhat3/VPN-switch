@@ -11,6 +11,7 @@ using System.Windows.Media;
 namespace SwitchDesk {
     internal partial class Desk {
         public void TestSourceDialog(Source original){SourceDialog(original);}
+        public void TestPresetDialog(Source parent,Source editing=null,bool stayOnTab=false){PresetDialog(parent,editing,stayOnTab);}
         public void TestDistribution(){Distribution();}
         public void TestImport(string[] files){BatchImport(files);}
     }
@@ -88,6 +89,36 @@ namespace SwitchDesk {
                 Ok(desk.UI<DataGrid>("Traffic").Items.Count==1,"sixth route can be isolated on traffic board");
                 WithModal(()=>desk.TestDistribution(),"UsageDialog",d=>DrawWindow(d,"usage",669,498));
                 Ok(true,"per-route usage dialog renders");
+                var office=desk.Draft.Sources.First(s=>s.Title=="office");
+                string officeId=office.Id;
+                desk.SelectTab(4);
+                desk.UI<ComboBox>("PrimaryLine").SelectedIndex=desk.Draft.Sources.IndexOf(office);
+                int beforePreset=desk.Draft.Sources.Count;
+                WithModal(()=>desk.TestPresetDialog(office,null,true),"PresetDialog",d=>{
+                    Find<TextBox>(d,"PresetNodeFilter").Text="TLS";
+                    Ok(Find<ComboBox>(d,"PresetNode").Items.Count==1,"preset dialog filter narrows nodes");
+                    Find<TextBox>(d,"PresetName").Text="办公 · TLS";
+                    DrawWindow(d,"add-preset",544,423);
+                    Click(Find<Button>(d,"PresetSubmit"));
+                });
+                Ok(desk.Draft.Sources.Count==beforePreset+1,"preset dialog adds preset");
+                int officeIdx=desk.Draft.Sources.FindIndex(s=>s.Id==officeId);
+                var preset=desk.Draft.Sources[officeIdx+1];
+                Ok(preset.IsPreset && preset.Parent==officeId && desk.CatalogData.Current(desk.Draft,preset.Id).Title=="TLS","preset grouped after parent with TLS selected");
+                var chips=desk.UI<WrapPanel>("PresetChips").Children.OfType<Button>().ToArray();
+                var presetChip=chips.FirstOrDefault(b=>b.Content is TextBlock && ((TextBlock)b.Content).Text=="办公 · TLS");
+                Ok(presetChip!=null && desk.UI<Border>("PresetBar").Visibility==Visibility.Visible,"homepage preset bar displays new preset chip");
+                Click(presetChip);
+                Ok(desk.Draft.Primary==preset.Id,"clicking preset chip switches primary line");
+                Draw(desk,"presets-home",1076,920);
+                WithModal(()=>desk.TestPresetDialog(desk.Draft.Sources[officeIdx],preset,true),"PresetDialog",d=>{
+                    Find<TextBox>(d,"PresetName").Text="办公 · 主备";
+                    Click(Find<Button>(d,"PresetSubmit"));
+                });
+                Ok(desk.Draft.Sources.Single(x=>x.Id==preset.Id).Title=="办公 · 主备","editing preset renames while preserving identity");
+                Click(desk.B("Save"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"save with preset");
+                var withPreset=testStore.Get<Config>("universal");withPreset.Validate();
+                Ok(withPreset.PresetsOf(officeId).Single().Id==preset.Id && withPreset.Primary==preset.Id,"preset persists across save and reload");
             }finally{
                 desk.W.Close();desk.Cleanup();
                 testStore.Remove("universal");

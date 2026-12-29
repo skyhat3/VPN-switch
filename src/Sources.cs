@@ -40,15 +40,18 @@ namespace SwitchDesk {
         // Remote and pasted material is normalized to an encrypted node cache at save time.
         public string Data {get;set;}
         public string Updated {get;set;}
+        public string Parent {get;set;}
         public Source(){Id="s"+Guid.NewGuid().ToString("N");}
         public Source Clone(){return (Source)MemberwiseClone();}
         [ScriptIgnore]public bool LocalPort {get{return Kind=="http" || Kind=="socks5";}}
         [ScriptIgnore]public bool Auto {get{return Kind=="verge" || Kind=="aky";}}
+        [ScriptIgnore]public bool IsPreset {get{return Kind=="preset";}}
         [ScriptIgnore]public string KindText {get{
             switch(Kind) {
                 case "verge":return "Clash Verge";case "aky":return "艾可云";
                 case "http":return "HTTP 端口";case "socks5":return "SOCKS5 端口";
                 case "file":return "本地文件";case "text":return "粘贴导入";case "url":return "订阅链接";
+                case "preset":return "预设节点";
                 default:throw new Exception("不能识别的来源。");
             }
         }}
@@ -75,6 +78,9 @@ namespace SwitchDesk {
             else if(Kind=="file" || Auto) {
                 if(string.IsNullOrWhiteSpace(Location) || !Path.IsPathRooted(Location) || Location.StartsWith(@"\\") || Location.StartsWith("//"))
                     throw new Exception("请选择本机上的订阅文件。");
+            } else if(Kind=="preset") {
+                if(!Policy.IsLine(Parent) || Parent==Id || !string.IsNullOrEmpty(Data))
+                    throw new Exception("预设节点必须关联有效的父级来源。");
             } else if(Kind!="text")throw new Exception("线路来源类型无效。");
         }
         public void Import(string raw) {
@@ -86,6 +92,7 @@ namespace SwitchDesk {
         }
         public Node[] Read() {
             Check();
+            if(IsPreset)throw new Exception("预设节点由所属来源读取。");
             if(LocalPort) {
                 var args=new Dictionary<string,object>{{"server","127.0.0.1"},{"port",Port},{"type",Kind}};
                 if(!string.IsNullOrEmpty(User)){args["username"]=User;args["password"]=Pass??"";}
@@ -107,6 +114,14 @@ namespace SwitchDesk {
         public string Name(string key) {
             var s=Sources.FirstOrDefault(x=>x.Id==key);return s==null?Policy.Builtin(key):s.Title;
         }
+        public IEnumerable<Source> PresetsOf(string parentId) {
+            return Sources.Where(x=>x.IsPreset && x.Parent==parentId);
+        }
+        public Source RootOf(string key) {
+            var s=Sources.FirstOrDefault(x=>x.Id==key);
+            if(s==null)return null;
+            return s.IsPreset?Sources.FirstOrDefault(x=>x.Id==s.Parent):s;
+        }
         public void ValidateSources() {
             if(Sources==null || Ignored==null || Sources.Any(s=>s==null) ||
                 Keys.Distinct().Count()!=Sources.Count ||
@@ -116,6 +131,10 @@ namespace SwitchDesk {
             if(Sources.Sum(x=>(long)(x.Data??"").Length)>48000000)throw new Exception("订阅缓存过大，建议改用本地文件导入。");
             foreach(var s in Sources) {
                 s.Check();
+                if(s.IsPreset) {
+                    var p=Sources.FirstOrDefault(x=>x.Id==s.Parent);
+                    if(p==null || p.IsPreset || p.LocalPort)throw new Exception("预设「"+s.Title+"」关联的来源无效。");
+                }
                 if(s.LocalPort && s.Port==Port)throw new Exception("「"+s.Title+"」指向本工具自己的入口，请改用其他端口，防止循环。");
             }
         }
@@ -123,20 +142,31 @@ namespace SwitchDesk {
             if(Sources.Any(x=>x.Id!=s.Id && x.Title.Equals(s.Title,StringComparison.OrdinalIgnoreCase)))
                 throw new Exception("该线路名称已经存在，请换个名字。");
             s.Check();
+            if(s.IsPreset) {
+                var p=Sources.FirstOrDefault(x=>x.Id==s.Parent);
+                if(p==null || p.IsPreset || p.LocalPort)throw new Exception("该来源不支持添加预设节点。");
+            }
             if(s.LocalPort && s.Port==Port)throw new Exception("上游端口不能等于 VPN-switch 本地入口。");
             int index=Sources.FindIndex(x=>x.Id==s.Id);
-            if(index<0)Sources.Add(s);else Sources[index]=s;
+            if(index<0) {
+                if(s.IsPreset) {
+                    int pos=Sources.FindLastIndex(x=>x.Id==s.Parent || x.Parent==s.Parent);
+                    if(pos>=0)Sources.Insert(pos+1,s);else Sources.Add(s);
+                } else Sources.Add(s);
+            } else Sources[index]=s;
             if(Primary==null)Primary=s.Id;
         }
         public void DeleteSource(string id,bool blockReferences) {
             var src=Sources.Single(x=>x.Id==id);
-            var refs=Items.Where(v=>v.To==id).ToList();
-            if(refs.Count>0 && !blockReferences)throw new Exception("仍有规则引用这条线路。");
-            if(Primary==id && Sources.Count>1)throw new Exception("请先将其他线路设为主线路。");
+            var victimIds=new HashSet<string>(Sources.Where(x=>x.Id==id || x.Parent==id).Select(x=>x.Id));
+            var refs=Items.Where(v=>victimIds.Contains(v.To)).ToList();
+            if((refs.Count>0 || victimIds.Count>1) && !blockReferences)throw new Exception("仍有规则或预设节点引用这条线路。");
+            if(victimIds.Contains(Primary) && Sources.Count>victimIds.Count)throw new Exception("请先将其他线路设为主线路。");
             foreach(var v in refs)v.To="X";
             if(src.Auto && !Ignored.Contains(id))Ignored.Add(id);
-            Choices.Remove(id);Sources.Remove(src);
-            if(Primary==id)Primary=null;
+            foreach(var vid in victimIds)Choices.Remove(vid);
+            Sources.RemoveAll(x=>victimIds.Contains(x.Id));
+            if(victimIds.Contains(Primary))Primary=null;
         }
     }
 
@@ -174,6 +204,19 @@ namespace SwitchDesk {
                 Problems[s.Id]=s.Kind=="url"?"缓存不可用，请手动更新":"文件缺失或未找到支持的节点";
             }
         }
+        public void LoadPreset(Source s) {
+            Node[] ns;
+            if(s.Parent!=null && Nodes.TryGetValue(s.Parent,out ns) && ns.Length>0) {
+                Nodes[s.Id]=ns;Problems.Remove(s.Id);
+            } else {
+                Nodes.Remove(s.Id);
+                string problem;
+                Problems[s.Id]=s.Parent!=null && Problems.TryGetValue(s.Parent,out problem)?problem:"所属来源不可用";
+            }
+        }
+        public void RefreshPresets(Config cfg,string parentId) {
+            foreach(var p in cfg.PresetsOf(parentId))LoadPreset(p);
+        }
         public static Catalog Load(Config cfg) {
             var root=Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             return Load(cfg,root);
@@ -187,7 +230,8 @@ namespace SwitchDesk {
                 data.Guard=NodeReader.Field(flags,"enable_proxy_guard").ToLowerInvariant()=="true";
             } catch {}
             if(cfg.SyncClients)data.Discover(cfg,root,verge);
-            foreach(var s in cfg.Sources)data.LoadOne(s);
+            foreach(var s in cfg.Sources.Where(x=>!x.IsPreset))data.LoadOne(s);
+            foreach(var s in cfg.Sources.Where(x=>x.IsPreset))data.LoadPreset(s);
             data.Init(cfg);return data;
         }
         void Discover(Config cfg,string root,string verge) {

@@ -109,7 +109,59 @@ namespace SwitchDesk {
                 core.Check(body);Ok(true,"installed mihomo -t accepts all six parsed URI protocols plus real profiles");
             }
             NetworkSubscription(tmp);
+            NodePresets(dir,file);
             ManyRoutes();
+        }
+        static void NodePresets(string dir,string file) {
+            var cfg=Config.Defaults();cfg.SyncClients=false;
+            var parent=new Source{Kind="file",Title="办公订阅",Location=file};
+            cfg.Upsert(parent);
+            var http=Line("本地代理","http",19876);cfg.Upsert(http);
+            var cat=Catalog.Load(cfg,dir);
+            var ns=cat.List(parent.Id);
+            Ok(ns.Length==2,"preset parent loaded with two nodes");
+            var pA=new Source{Id="pA",Kind="preset",Parent=parent.Id,Title="办公 · Demo"};
+            var pB=new Source{Id="pB",Kind="preset",Parent=parent.Id,Title="办公 · TLS"};
+            cfg.Upsert(pA);cfg.Upsert(pB);
+            cfg.Choices[pA.Id]=ns[0].Id;cfg.Choices[pB.Id]=ns[1].Id;
+            Ok(cfg.Sources.IndexOf(pA)==1 && cfg.Sources.IndexOf(pB)==2,"presets inserted directly beneath parent source");
+            cat=Catalog.Load(cfg,dir);cfg.Validate();
+            Ok(cat.Current(cfg,pA.Id).Title=="Demo" && cat.Current(cfg,pB.Id).Title=="TLS","catalog shares parent nodes across presets");
+            Ok(Policy.Required(cfg).SequenceEqual(new[]{parent.Id}),"unused presets are not loaded into core");
+            cfg.Items.Add(new Item("web","a.example.invalid",pA.Id));
+            cfg.Items.Add(new Item("web","b.example.invalid",pB.Id));
+            var req=Policy.Required(cfg);
+            Ok(req.Contains(parent.Id) && req.Contains(pA.Id) && req.Contains(pB.Id),"referenced presets emit distinct required routes");
+            var rules=Policy.Rules(cfg);
+            Ok(rules.Contains("DOMAIN-SUFFIX,a.example.invalid,"+Policy.Out(pA.Id)) && rules.Contains("DOMAIN-SUFFIX,b.example.invalid,"+Policy.Out(pB.Id)),"distinct VS rules emitted for same-source presets");
+            using(var core=new Engine(Path.Combine(root,"presets"))) {
+                var nodes=cat.ReadSelected(cfg,req);
+                core.Check(core.Pack(cfg,nodes));
+                Ok(true,"mihomo -t accepts parent and multiple same-source presets together");
+            }
+            var badLocal=new Source{Id="pBad1",Kind="preset",Parent=http.Id,Title="BadLocal"};
+            var badNest=new Source{Id="pBad2",Kind="preset",Parent=pA.Id,Title="BadNest"};
+            var badMiss=new Source{Id="pBad3",Kind="preset",Parent="missing",Title="BadMiss"};
+            Ok(Rejected(()=>cfg.Upsert(badLocal)) && Rejected(()=>cfg.Upsert(badNest)) && Rejected(()=>cfg.Upsert(badMiss)),"invalid preset parents rejected");
+            Ok(Rejected(()=>pA.Read()),"preset cannot read independently");
+            var store=new LocalStore(Path.Combine(root,"preset-store"));
+            store.Put("universal",cfg);
+            var reloaded=store.Get<Config>("universal");reloaded.Validate();
+            Ok(reloaded.PresetsOf(parent.Id).Count()==2 && reloaded.Choices[pB.Id]==ns[1].Id,"DPAPI round-trip preserves preset parent and choices");
+            store.Remove("universal");
+            var originalYaml=File.ReadAllText(file);
+            try {
+                File.WriteAllText(file,originalYaml.Replace("Demo,","Removed,"));
+                var after=Catalog.Load(cfg,dir);
+                Ok(after.Current(cfg,pA.Id)==null && Rejected(()=>after.ReadSelected(cfg,new[]{pA.Id})) && after.Current(cfg,pB.Id).Title=="TLS","missing node invalidates only affected preset without silent fallback");
+            } finally {File.WriteAllText(file,originalYaml);}
+            cfg.DeleteSource(pA.Id,true);
+            Ok(!cfg.Keys.Contains(pA.Id) && cfg.Items.First(x=>x.Value=="a.example.invalid").To=="X","deleting preset blocks only its referencing rules");
+            cfg.Primary=pB.Id;
+            Ok(Rejected(()=>cfg.DeleteSource(parent.Id,true)),"parent cannot be deleted while its preset is primary and another source exists");
+            cfg.Primary=http.Id;
+            cfg.DeleteSource(parent.Id,true);
+            Ok(!cfg.Keys.Contains(parent.Id) && !cfg.Keys.Contains(pB.Id) && cfg.Items.First(x=>x.Value=="b.example.invalid").To=="X","deleting parent cascades to presets and blocks rules");
         }
         static string EngineForTests(){return CoreFinder.Resolve(null);}
         static void NetworkSubscription(Config source) {

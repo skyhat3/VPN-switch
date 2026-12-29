@@ -13,8 +13,12 @@ namespace SwitchDesk {
         readonly Dictionary<string,string> probeResults=new Dictionary<string,string>();
         bool syncing;
         string[] actions=new string[0];
+        string LineLabel(string key) {
+            var s=Draft==null?null:Draft.Sources.FirstOrDefault(x=>x.Id==key);
+            return s!=null && s.IsPreset?"↳ "+s.Title:Draft.Name(key);
+        }
         void SetActions(string preferred) {
-            actions=Draft.Targets; C("Action").ItemsSource=actions.Select(Draft.Name).ToArray();
+            actions=Draft.Targets; C("Action").ItemsSource=actions.Select(LineLabel).ToArray();
             C("Action").SelectedIndex=Math.Max(0,Array.IndexOf(actions,preferred));
         }
         void SetupSources() {
@@ -58,7 +62,7 @@ namespace SwitchDesk {
             syncing=true;
             try {
                 var line=C("PrimaryLine");var node=C("PrimaryNode");
-                line.ItemsSource=Draft.Sources.Select(s=>s.Title).ToArray();line.SelectedIndex=Array.IndexOf(Draft.Keys,Draft.Primary);
+                line.ItemsSource=Draft.Sources.Select(s=>LineLabel(s.Id)).ToArray();line.SelectedIndex=Array.IndexOf(Draft.Keys,Draft.Primary);
                 line.IsEnabled=Draft.Sources.Count!=0;
                 if(!line.IsEnabled)line.Text="请先添加线路";
                 line.ToolTip=Draft.Primary==null?"未选择":Draft.Name(Draft.Primary);
@@ -73,8 +77,62 @@ namespace SwitchDesk {
                 L("CoreLabel").Text=File.Exists(core)?"Mihomo  ·  "+core:"未找到内核。请选择受信任的 mihomo.exe 或 verge-mihomo.exe。";
                 L("CoreLabel").ToolTip=L("CoreLabel").Text;
                 L("CoreLabel").Foreground=File.Exists(core)?Muted:Red;
+                RenderPresetBar();
                 RenderFeedRows();
             } finally {syncing=false;}
+        }
+        void RenderPresetBar() {
+            var bar=UI<Border>("PresetBar");
+            var chips=UI<WrapPanel>("PresetChips");
+            chips.Children.Clear();
+            var parent=Draft.RootOf(Draft.Primary);
+            if(parent==null || parent.LocalPort) {bar.Visibility=Visibility.Collapsed;return;}
+            bar.Visibility=Visibility.Visible;
+            L("PresetTitle").Text=parent.Title+" · 预设";
+            L("PresetTitle").ToolTip=parent.Title+" 的预设节点（无未保存改动时点击立即生效）";
+            var presets=Draft.PresetsOf(parent.Id).ToArray();
+            Func<Source,bool,Button> makeChip=(src,isDefault)=>{
+                var current=CatalogData.Current(Draft,src.Id);
+                bool active=Draft.Primary==src.Id;
+                var label=new TextBlock{Text=isDefault?"默认":src.Title,MaxWidth=175,TextTrimming=TextTrimming.CharacterEllipsis};
+                var btn=new Button{Content=label,Height=27,Padding=new Thickness(10,0,10,0),Margin=new Thickness(0,0,7,5),FontSize=12};
+                btn.FontWeight=active?FontWeights.SemiBold:FontWeights.Medium;
+                btn.Background=current==null?Brush("#FFF0EB"):active?Brush("#DCF5ED"):Brush("#F1F5F8");
+                btn.BorderBrush=active?Brush("#8ED4C3"):Brushes.Transparent;
+                btn.Foreground=current==null?Red:active?Brush("#00695E"):Ink;
+                btn.IsEnabled=current!=null;
+                btn.ToolTip=(isDefault?parent.Title+"（默认）":src.Title)+"\n节点："+(current==null?"原节点已失效，请重选":current.Title)+
+                    (isDefault?"\n点击切换回该来源默认节点":"\n点击切换为主线路，右键可编辑、检测或移除");
+                string targetId=src.Id;
+                btn.Click+=async(s,e)=>await Choose(targetId,false);
+                if(!isDefault) {
+                    var menu=new ContextMenu{PlacementTarget=btn,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+                    var edit=new MenuItem{Header="编辑预设"};
+                    edit.Click+=(o,e)=>Safe(()=>PresetDialog(parent,src,true));menu.Items.Add(edit);
+                    var testItem=new MenuItem{Header="检测连通性",IsEnabled=current!=null};
+                    testItem.Click+=async(o,e)=>await Probe(targetId,B("TestNode"));menu.Items.Add(testItem);
+                    var remove=new MenuItem{Header="移除预设",Foreground=Red};
+                    remove.Click+=(o,e)=>Safe(()=>DeleteSource(src));menu.Items.Add(remove);
+                    btn.ContextMenu=menu;
+                }
+                return btn;
+            };
+            bool canAdd=CatalogData.List(parent.Id).Length>0;
+            if(presets.Length==0) {
+                var hint=Label("可将同一来源的常用节点存为预设，支持一键切换或分流",12,Muted);
+                hint.Margin=new Thickness(0,0,10,5);chips.Children.Add(hint);
+                var add=Button("＋ 预设当前节点",null);add.Height=27;add.Padding=new Thickness(10,0,10,0);
+                add.Margin=new Thickness(0,0,0,5);add.FontSize=12;add.Background=Brush("#E8F7F3");add.Foreground=Teal;
+                add.IsEnabled=canAdd;add.Click+=(s,e)=>Safe(()=>PresetDialog(parent,null,true));
+                chips.Children.Add(add);
+            } else {
+                chips.Children.Add(makeChip(parent,true));
+                foreach(var p in presets)chips.Children.Add(makeChip(p,false));
+                var add=Button("＋ 添加预设",null);add.Height=27;add.Padding=new Thickness(10,0,10,0);
+                add.Margin=new Thickness(0,0,0,5);add.FontSize=12;add.Background=Brush("#E8F7F3");add.Foreground=Teal;
+                add.IsEnabled=canAdd;add.Click+=(s,e)=>Safe(()=>PresetDialog(parent,null,true));
+                chips.Children.Add(add);
+            }
         }
         void FillNode(ComboBox combo,string k) {
             var nodes=CatalogData.List(k);
@@ -95,20 +153,36 @@ namespace SwitchDesk {
         void RenderFeedRows() {
             var rows=UI<StackPanel>("FeedRows");
             rows.Children.Clear();var filter=T("FindSource").Text.Trim();
-            foreach(var f in Draft.Sources) {
-                var src=f;string key=src.Id;
-                if(filter!="" && (src.Title+" "+src.KindText).IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0)continue;
+            Action<Source,Source> addRow=(src,parent)=>{
+                string key=src.Id;
+                bool isPreset=parent!=null;
+                bool chosen=Draft.Primary==key;
+                var nodes=CatalogData.List(key);
+                var current=CatalogData.Current(Draft,key);
                 var grid=Cols(215,0,87,91,68);
                 var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};
-                bool chosen=Draft.Primary==key;var nodes=CatalogData.List(key);var current=CatalogData.Current(Draft,key);
-                var label=Label(src.Title,14,chosen?Teal:Ink);label.ToolTip=src.Title;label.FontWeight=FontWeights.SemiBold;
+                var label=Label(isPreset?"↳ "+src.Title:src.Title,isPreset?13:14,chosen?Teal:Ink);
+                label.ToolTip=src.Title;label.FontWeight=FontWeights.SemiBold;
                 title.Children.Add(label);
-                var detail=Label(src.KindText+"   ·   "+(current==null?"待检查":nodes.Length+" 个节点"),12,current==null?Red:Muted);
+                string subText;
+                if(isPreset)subText="预设节点   ·   来自 "+parent.Title+(current==null?"   ·   待检查":"");
+                else {
+                    int pc=Draft.PresetsOf(key).Count();
+                    subText=src.KindText+"   ·   "+(current==null?"待检查":nodes.Length+" 个节点")+(pc>0?"   ·   "+pc+" 个预设":"");
+                }
+                var detail=Label(subText,12,current==null?Red:Muted);
                 detail.Margin=new Thickness(0,3,0,0);
-                detail.ToolTip=CatalogData.Problems.ContainsKey(key)?CatalogData.Problems[key]:src.Kind=="file" || src.Auto?src.Location:
+                detail.ToolTip=CatalogData.Problems.ContainsKey(key)?CatalogData.Problems[key]:
+                    isPreset?"与「"+parent.Title+"」共享节点数据":
+                    src.Kind=="file" || src.Auto?src.Location:
                     src.Updated!=null?"最近导入："+src.Updated:src.KindText;
-                title.Children.Add(detail);Put(grid,title,0);
-                var box=new ComboBox{Height=34,Margin=new Thickness(0,0,10,0)};
+                title.Children.Add(detail);
+                if(isPreset) {
+                    var wrap=Cols(-1,0);
+                    Put(wrap,new Border{Width=3,CornerRadius=new CornerRadius(1.5),Background=Brush(chosen?"#00786D":"#B8DBD4"),Margin=new Thickness(6,8,9,8)},0);
+                    Put(wrap,title,1);Put(grid,wrap,0);
+                } else Put(grid,title,0);
+                var box=new ComboBox{Height=isPreset?32:34,Margin=new Thickness(0,0,10,0)};
                 FillNode(box,key);
                 box.SelectionChanged+=(s,e)=>{if(!syncing && !loading)ChooseNode(key,box.SelectedItem as Node);};Put(grid,box,1);
                 var button=Button(chosen?"✓ 主线路":"设为主线","Ghost");button.Height=30;button.Padding=new Thickness(6,0,6,0);
@@ -120,8 +194,22 @@ namespace SwitchDesk {
                 check.Click+=async(s,e)=>await Probe(key,check);Put(grid,check,3);
                 var more=Button("管理 ▾","Ghost");more.Padding=new Thickness(5,0,5,0);more.Height=30;more.FontSize=12;
                 more.Click+=(s,e)=>OpenMenu(src,more);Put(grid,more,4);
-                rows.Children.Add(new Border{Child=grid,Height=65,BorderBrush=Line,BorderThickness=new Thickness(0,0,0,1),
-                    Margin=new Thickness(0,0,5,0),Padding=new Thickness(12,0,12,0)});
+                rows.Children.Add(new Border{Child=grid,Height=isPreset?56:65,Background=isPreset?Brush("#F8FBFC"):Brushes.Transparent,
+                    BorderBrush=Line,BorderThickness=new Thickness(0,0,0,1),Margin=new Thickness(0,0,5,0),Padding=new Thickness(12,0,12,0)});
+            };
+            foreach(var p in Draft.Sources.Where(x=>!x.IsPreset)) {
+                var children=Draft.PresetsOf(p.Id).ToArray();
+                bool parentMatch=filter=="" || (p.Title+" "+p.KindText).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0;
+                if(parentMatch) {
+                    addRow(p,null);
+                    foreach(var c in children)addRow(c,p);
+                } else {
+                    foreach(var c in children) {
+                        var cur=CatalogData.Current(Draft,c.Id);
+                        string hay=c.Title+" "+c.KindText+" "+p.Title+" "+(cur==null?"":cur.Title);
+                        if(hay.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0)addRow(c,p);
+                    }
+                }
             }
             if(rows.Children.Count==0) {
                 var empty=Label(filter!=""?"未找到匹配线路":"点「＋ 添加线路」，或把本地订阅文件拖进窗口。",14,Muted);
@@ -130,32 +218,48 @@ namespace SwitchDesk {
         }
         void OpenMenu(Source s,Button where) {
             var menu=new ContextMenu{PlacementTarget=where,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
-            var edit= new MenuItem{Header=s.Auto?"修改名称":"编辑线路"};
-            edit.Click+=(o,e)=>Safe(()=>SourceDialog(s));menu.Items.Add(edit);
-            if(s.Kind=="url") {
-                var update=new MenuItem{Header="更新此订阅"};
-                update.Click+=async(o,e)=>await UpdateLinks(s);menu.Items.Add(update);
-            } else if(s.Auto || s.Kind=="file") {
-                var update=new MenuItem{Header="重读本地文件"};
-                update.Click+=async(o,e)=>await ReadCatalog(false);menu.Items.Add(update);
+            if(s.IsPreset) {
+                var edit=new MenuItem{Header="编辑预设"};
+                edit.Click+=(o,e)=>Safe(()=>PresetDialog(Draft.RootOf(s.Id),s,false));menu.Items.Add(edit);
+                var remove=new MenuItem{Header="移除预设",Foreground=Red};
+                remove.Click+=(o,e)=>Safe(()=>DeleteSource(s));menu.Items.Add(remove);
+            } else {
+                if(!s.LocalPort) {
+                    var addPreset=new MenuItem{Header="＋ 添加预设节点",IsEnabled=CatalogData.List(s.Id).Length>0};
+                    addPreset.Click+=(o,e)=>Safe(()=>PresetDialog(s,null,false));menu.Items.Add(addPreset);
+                }
+                var edit=new MenuItem{Header=s.Auto?"修改名称":"编辑线路"};
+                edit.Click+=(o,e)=>Safe(()=>SourceDialog(s));menu.Items.Add(edit);
+                if(s.Kind=="url") {
+                    var update=new MenuItem{Header="更新此订阅"};
+                    update.Click+=async(o,e)=>await UpdateLinks(s);menu.Items.Add(update);
+                } else if(s.Auto || s.Kind=="file") {
+                    var update=new MenuItem{Header="重读本地文件"};
+                    update.Click+=async(o,e)=>await ReadCatalog(false);menu.Items.Add(update);
+                }
+                var remove=new MenuItem{Header="移除线路",Foreground=Red};remove.Click+=(o,e)=>Safe(()=>DeleteSource(s));menu.Items.Add(remove);
             }
-            var remove=new MenuItem{Header="移除线路",Foreground=Red};remove.Click+=(o,e)=>Safe(()=>DeleteSource(s));menu.Items.Add(remove);
             where.ContextMenu=menu;menu.IsOpen=true;
         }
-        void SourceChanged(string note) {
+        void SourceChanged(string note,bool showSourcesTab=true) {
             string old=C("Action").SelectedIndex>=0 && C("Action").SelectedIndex<actions.Length?actions[C("Action").SelectedIndex]:null;
             SetActions(old);
             RenderSources();RenderRules();RenderPresets();Changed();
-            T("FindSource").Clear();SelectTab(4);
+            if(showSourcesTab) {T("FindSource").Clear();SelectTab(4);}
             Note(note+(Running?"  点击「保存并应用」生效。":"  点击「保存设置」或启动分流。"),false);
         }
         void DeleteSource(Source s) {
-            if(Draft.Primary==s.Id && Draft.Sources.Count>1)throw new Exception("这条线路正在作为主线，请先选择其他主线路。");
-            int references=Draft.Items.Count(x=>x.To==s.Id);
-            string warning=references==0?"":("\n\n有 "+references+" 条指定线路的规则将改为「阻止」，避免自动切换到其他出口。可取消并先手动改规则。");
+            var children=s.IsPreset?new Source[0]:Draft.PresetsOf(s.Id).ToArray();
+            var victimIds=new HashSet<string>(new[]{s.Id}.Concat(children.Select(x=>x.Id)));
+            if(victimIds.Contains(Draft.Primary) && Draft.Sources.Count>victimIds.Count)
+                throw new Exception("这条线路或下属预设正在作为主线，请先选择其他主线路。");
+            int references=Draft.Items.Count(x=>victimIds.Contains(x.To));
+            string childWarn=children.Length==0?"":("\n\n同时会移除其下 "+children.Length+" 个预设节点。");
+            string warning=childWarn+(references==0?"":("\n\n有 "+references+" 条指定线路的规则将改为「阻止」，避免自动切换到其他出口。可取消并先手动改规则。"));
             if(!Ask("确定移除「"+s.Title+"」？不会删除客户端或原文件。"+warning))return;
-            Draft.DeleteSource(s.Id,true);CatalogData.Nodes.Remove(s.Id);probeResults.Remove(s.Id);
-            SourceChanged("已从本工具移除「"+s.Title+"」。");
+            Draft.DeleteSource(s.Id,true);
+            foreach(var vid in victimIds) {CatalogData.Nodes.Remove(vid);CatalogData.Problems.Remove(vid);probeResults.Remove(vid);}
+            SourceChanged("已从本工具移除「"+s.Title+"」。",tab==4);
         }
         async Task UpdateLinks(Source one) {
             var feeds=Draft.Sources.Where(x=>x.Kind=="url" && (one==null || x.Id==one.Id)).ToArray();
@@ -197,6 +301,12 @@ namespace SwitchDesk {
                 }
             } finally{done=true;if(progress.IsVisible)progress.Close();stop.Dispose();Lock(false);}
         }
+        void CommitPreset(Source item,string nodeId) {
+            var parentNodes=CatalogData.List(item.Parent);
+            if(!parentNodes.Any(n=>n.Id==nodeId))throw new Exception("所选节点在来源中不存在。");
+            var c=Draft.Copy();c.Upsert(item);c.Choices[item.Id]=nodeId;c.Validate();
+            Draft=c;CatalogData.LoadPreset(item);probeResults.Remove(item.Id);
+        }
         void CommitSource(Source item) {
             var list=item.Read();
             if(list.Length==0)throw new Exception("未找到可导入的节点，原配置已保留。");
@@ -204,6 +314,8 @@ namespace SwitchDesk {
             var prev=Draft.Sources.FirstOrDefault(s=>s.Id==item.Id);
             if(prev!=null && prev.Kind!=item.Kind)c.Choices.Remove(item.Id);
             Draft=c;CatalogData.Nodes[item.Id]=list;CatalogData.Problems.Remove(item.Id);probeResults.Remove(item.Id);
+            CatalogData.RefreshPresets(Draft,item.Id);
+            foreach(var p in Draft.PresetsOf(item.Id))probeResults.Remove(p.Id);
             CatalogData.Init(Draft);
         }
         static OpenFileDialog FilePicker(bool many) {

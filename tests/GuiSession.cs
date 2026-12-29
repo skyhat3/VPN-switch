@@ -47,6 +47,15 @@ namespace SwitchDesk {
                 desk.UI<TextBox>("Input").Text="domain.invalid";Click(desk.B("Add"));
                 Click(desk.B("Save"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"save rules");
                 Ok(desk.TestActive.Items.First().To==c.Keys[0] && desk.TestActive.Items.First().Value=="domain.invalid","apply WPF rule to running core");
+                var parent=desk.Draft.Sources.First(s=>!s.IsPreset && !s.LocalPort && desk.CatalogData.List(s.Id).Length>0);
+                var pNodes=desk.CatalogData.List(parent.Id);
+                var livePreset=new Source{Id="plive1",Kind="preset",Parent=parent.Id,Title="热切预设"};
+                desk.Draft.Upsert(livePreset);
+                desk.Draft.Choices[livePreset.Id]=pNodes[pNodes.Length>1?1:0].Id;
+                desk.CatalogData.LoadPreset(livePreset);
+                Click(desk.B("Save"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"save live preset");
+                var psw=desk.TestChange(livePreset.Id);WaitFor(()=>psw.IsCompleted,"preset hot switch");
+                Ok(desk.TestActive.Primary==livePreset.Id && fake.Writes==1,"live preset switch hot-reloads without extra proxy write");
                 Click(desk.B("Power"));
                 Ok(!desk.TestRunning && fake.Current.Same(before) && fake.Writes==2,"WPF stop restores test state");
                 desk.UI<ComboBox>("Scope").SelectedIndex=1;

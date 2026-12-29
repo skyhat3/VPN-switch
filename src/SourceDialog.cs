@@ -143,5 +143,115 @@ namespace SwitchDesk {
             d.Loaded+=(s,e)=>name.Focus();
             d.ShowDialog();
         }
+        static string SuggestPresetTitle(Config cfg,Source parent,Node node,string ignoreId) {
+            string fallback=parent.Title+" 预设";
+            string baseName=Source.Clean(node==null?"":node.Title,fallback);
+            if(new[]{"直连","阻止","跟随主线路","未归属","全部出口"}.Contains(baseName))baseName=fallback;
+            if(baseName.Length>34)baseName=baseName.Substring(0,34).Trim();
+            Func<string,bool> taken=t=>cfg.Sources.Any(x=>x.Id!=ignoreId && x.Title.Equals(t,StringComparison.OrdinalIgnoreCase));
+            if(!taken(baseName))return baseName;
+            string pShort=parent.Title.Length>16?parent.Title.Substring(0,16).Trim():parent.Title;
+            string withParent=pShort+" · "+baseName;
+            if(withParent.Length>42)withParent=withParent.Substring(0,42).Trim();
+            if(!taken(withParent))return withParent;
+            for(int i=2;i<100;i++) {
+                string suffix=" ("+i+")";
+                string stem=baseName.Length+suffix.Length>42?baseName.Substring(0,42-suffix.Length).Trim():baseName;
+                string candidate=stem+suffix;
+                if(!taken(candidate))return candidate;
+            }
+            return "预设 "+Guid.NewGuid().ToString("N").Substring(0,6);
+        }
+        void PresetDialog(Source parent,Source editing=null,bool stayOnTab=false) {
+            if(parent==null || parent.IsPreset || parent.LocalPort)throw new Exception("该来源不支持添加预设节点。");
+            var allNodes=CatalogData.List(parent.Id);
+            if(allNodes.Length==0)throw new Exception("请先确保该来源已读取到可用节点。");
+            var d=Dialog(editing==null?"添加预设节点 · "+parent.Title:"编辑预设节点 · "+parent.Title,560,460);
+            d.Name="PresetDialog";
+            var dock=new DockPanel{Margin=new Thickness(24,13,24,22)};d.Content=dock;
+            var stack=new StackPanel();var bottom=new StackPanel();DockPanel.SetDock(bottom,Dock.Bottom);dock.Children.Add(bottom);
+            var scroll=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};dock.Children.Add(scroll);
+            var err=Hint(bottom,"");err.Foreground=Red;
+            var actionsBar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,11,0,0)};
+            bottom.Children.Add(actionsBar);
+            var cancel=Button("取消","Ghost");cancel.Width=87;cancel.IsCancel=true;
+            var save=Button(editing==null?"添加预设":"保存修改","Primary");save.Name="PresetSubmit";save.MinWidth=115;save.Margin=new Thickness(9,0,0,0);
+            actionsBar.Children.Add(cancel);actionsBar.Children.Add(save);
+            Caption(stack,"所属来源");
+            var ownerLabel=Label(parent.Title+"  ·  "+parent.KindText+"（"+allNodes.Length+" 个节点）",13,Ink);
+            ownerLabel.FontWeight=FontWeights.SemiBold;ownerLabel.ToolTip=ownerLabel.Text;stack.Children.Add(ownerLabel);
+            Caption(stack,"选择节点");
+            var filterBox=new TextBox{Name="PresetNodeFilter",Height=33,Margin=new Thickness(0,0,0,8),Tag="输入关键词筛选节点，例如 香港 / 日本 / 美国"};
+            stack.Children.Add(filterBox);
+            var nodeBox=new ComboBox{Name="PresetNode",DisplayMemberPath="Title",IsTextSearchEnabled=true};
+            TextSearch.SetTextPath(nodeBox,"Title");
+            stack.Children.Add(nodeBox);
+            Node initialNode=editing!=null
+                ?CatalogData.Current(Draft,editing.Id)??allNodes[0]
+                :(Draft.RootOf(Draft.Primary)==parent
+                    ?CatalogData.Current(Draft,Draft.Primary)??CatalogData.Current(Draft,parent.Id)??allNodes[0]
+                    :CatalogData.Current(Draft,parent.Id)??allNodes[0]);
+            Caption(stack,"预设名称");
+            var nameBox=new TextBox{Name="PresetName",MaxLength=42,Tag="给预设起个名字，例如「香港日常」「日本-AI」"};
+            stack.Children.Add(nameBox);
+            Hint(stack,"预设节点与所属来源共享订阅数据，更新订阅或重读本机时会自动同步。可在首页和托盘一键热切换为主线路，也可在「分流规则」中单独指定给特定网站或程序。");
+            bool manualName=editing!=null;
+            bool settingName=false;
+            bool filtering=false;
+            Action<string> setAutoName=value=>{
+                settingName=true;
+                try {nameBox.Text=value;} finally {settingName=false;}
+            };
+            nameBox.TextChanged+=(s,e)=>{if(!settingName)manualName=true;};
+            if(editing!=null)setAutoName(editing.Title);
+            else setAutoName(SuggestPresetTitle(Draft,parent,initialNode,null));
+            Action applyFilter=()=>{
+                filtering=true;
+                try {
+                    string kw=filterBox.Text.Trim();
+                    var prev=nodeBox.SelectedItem as Node??initialNode;
+                    var list=kw==""?allNodes:allNodes.Where(n=>n.Title.IndexOf(kw,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+                    nodeBox.ItemsSource=list;
+                    var keep=prev!=null?list.FirstOrDefault(n=>n.Id==prev.Id):null;
+                    nodeBox.SelectedItem=keep??list.FirstOrDefault();
+                    nodeBox.IsEnabled=list.Length>0;
+                    if(list.Length==0){nodeBox.Text="未找到匹配节点";nodeBox.Foreground=Muted;}
+                    else nodeBox.Foreground=Ink;
+                } finally {filtering=false;}
+            };
+            applyFilter();
+            filterBox.TextChanged+=(s,e)=>{
+                applyFilter();
+                if(!manualName){
+                    var sel=nodeBox.SelectedItem as Node;
+                    if(sel!=null)setAutoName(SuggestPresetTitle(Draft,parent,sel,null));
+                }
+                err.Text="";
+            };
+            nodeBox.SelectionChanged+=(s,e)=>{
+                if(filtering || manualName)return;
+                var sel=nodeBox.SelectedItem as Node;
+                if(sel!=null)setAutoName(SuggestPresetTitle(Draft,parent,sel,null));
+            };
+            save.Click+=(s,e)=>{
+                try {
+                    var selected=nodeBox.SelectedItem as Node;
+                    if(selected==null)throw new Exception("请选择一个有效节点。");
+                    string title=Source.SafeTitle(nameBox.Text);
+                    string targetId=editing==null?"":editing.Id;
+                    if(Draft.Sources.Any(f=>f.Id!=targetId && f.Title.Equals(title,StringComparison.OrdinalIgnoreCase)))
+                        throw new Exception("线路或预设名称重复，请换个名字。");
+                    var item=editing==null?new Source{Id="p"+Guid.NewGuid().ToString("N"),Kind="preset",Parent=parent.Id}:editing.Clone();
+                    item.Title=title;
+                    ReadPort();CommitPreset(item,selected.Id);
+                    SourceChanged((editing==null?"已添加预设「":"已更新预设「")+item.Title+"」（"+selected.Title+"）。",!stayOnTab);
+                    d.Close();
+                } catch(Exception ex) {
+                    err.Text=ex.Message.Contains("://")?"无法保存这个预设，请检查输入。":ex.Message;
+                }
+            };
+            d.Loaded+=(s,e)=>{if(editing==null)filterBox.Focus();else nameBox.Focus();};
+            d.ShowDialog();
+        }
     }
 }

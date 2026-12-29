@@ -130,7 +130,9 @@ namespace SwitchDesk {
                     if(Draft==null)return;
                     foreach(string k in Draft.Keys) {
                         var key=k;
-                        var option=new Forms.ToolStripMenuItem(Draft.Name(key).Replace("&","&&")){Checked=Draft.Primary==key};
+                        var src=Draft.Sources.FirstOrDefault(x=>x.Id==key);
+                        string caption=(src!=null && src.IsPreset?"    ↳ ":"")+Draft.Name(key).Replace("&","&&");
+                        var option=new Forms.ToolStripMenuItem(caption){Checked=Draft.Primary==key};
                         option.Click+=async(a,b)=>{
                             if(busy)return;
                             if(!Running){Show();await Choose(key,true);return;}

@@ -56,7 +56,7 @@ namespace SwitchDesk {
                     var label=Label(rule.Label,14,Ink);label.ToolTip=rule.Label;Put(obj,label,1);
                 }
                 Put(row,obj,2);
-                var target=new ComboBox{Height=31,ItemsSource=Draft.Targets.Select(Draft.Name).ToArray(),
+                var target=new ComboBox{Height=31,ItemsSource=Draft.Targets.Select(LineLabel).ToArray(),
                     SelectedIndex=Array.IndexOf(Draft.Targets,rule.To),Margin=new Thickness(0,0,15,0)};
                 Action style=()=>{
                     target.Foreground=rule.To=="D"?Teal:rule.To=="X"?Red:Brush("#405BAD");
@@ -101,8 +101,10 @@ namespace SwitchDesk {
                 L("Reason").Text=hit==null?"没有匹配到已启用的规则，使用默认策略。":
                     "命中"+(hit.Kind=="app"?"程序":"网站")+"："+hit.Value+(hit.Source.Kind=="set"?"\n来自预设「"+hit.Source.Label+"」":"");
                 if(Draft.Keys.Contains(route)) {
+                    var src=Draft.Sources.FirstOrDefault(x=>x.Id==route);
                     var node=CatalogData.List(route).FirstOrDefault(x=>Draft.Choices.ContainsKey(route) && x.Id==Draft.Choices[route]);
-                    L("Reason").Text+="\n"+(node==null?"当前节点不可用，请重选。":node.Title);
+                    string origin=src!=null && src.IsPreset?"来自 "+Draft.Name(src.Parent)+" · ":"";
+                    L("Reason").Text+="\n"+origin+(node==null?"当前节点不可用，请重选。":node.Title);
                 }
             } catch(Exception ex){L("Result").Text="请检查输入";L("Reason").Text=ex.Message;}
         }
