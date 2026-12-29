@@ -1,0 +1,22 @@
+$ErrorActionPreference='Stop'
+Push-Location $PSScriptRoot
+try {
+    $template=Get-Content -LiteralPath '.\docs\guide.template.html' -Encoding UTF8 -Raw
+    $html=$template
+    $pics=@{SIX='six';URL='add-url';LOCAL='add-local';DASH='synthetic';USAGE='usage'}
+    foreach($tag in $pics.Keys){
+        $png=Join-Path $PSScriptRoot ('checks\run\'+$pics[$tag]+'.png')
+        $html=$html.Replace('@@'+$tag+'@@',[Convert]::ToBase64String([IO.File]::ReadAllBytes($png)))
+    }
+    if($html.Contains('@@')){throw 'Not all guide pictures were inserted.'}
+    Copy-Item -LiteralPath '.\lib\YamlDotNet.LICENSE.txt' -Destination '.\YamlDotNet.LICENSE.txt' -Force
+    [IO.File]::WriteAllText("$PSScriptRoot\快速上手.html",$html,[Text.UTF8Encoding]::new($false))
+    $release='VPN-switch-2.0-win-x64.zip'
+    $code='VPN-switch-2.0-source.zip'
+    $files=@('VPN-switch.exe','YamlDotNet.LICENSE.txt','快速上手.html','恢复系统代理.cmd','README.md','验证记录.md')
+    Compress-Archive -LiteralPath $files -DestinationPath $release -CompressionLevel Optimal -Force
+    Compress-Archive -LiteralPath @('src','tests','docs','lib','README.md','build.ps1','package.ps1','恢复系统代理.cmd','验证记录.md') -DestinationPath $code -CompressionLevel Optimal -Force
+    $lines=foreach($file in ($files+@($release,$code))) { (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash + '  ' + $file }
+    $lines|Set-Content -Encoding utf8 -LiteralPath '.\SHA256SUMS.txt'
+    Get-Content -Encoding utf8 -LiteralPath '.\SHA256SUMS.txt'
+} finally { Pop-Location }

@@ -1,0 +1,16 @@
+/checks/
+/artifacts/
+/bin/
+/obj/
+*.exe
+*.zip
+*.bin
+*.log
+*.yaml
+*.yml
+*.db
+.env*
+/快速上手.html
+/验证记录.md
+/SHA256SUMS.txt
+/YamlDotNet.LICENSE.txt

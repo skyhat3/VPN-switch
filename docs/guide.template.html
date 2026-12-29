@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>VPN-switch 2.0 · 快速上手</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#182f3e;font:16px/1.8 "Microsoft YaHei UI",sans-serif}main{max-width:1010px;margin:0 auto;padding:30px 26px 64px}header{background:#142f40;color:white;border-radius:17px;padding:30px 36px}h1,h2,p{margin:0}h1{font-size:32px;font-weight:600;letter-spacing:.3px}header p{color:#d4e1e7}nav{margin-top:18px}a{color:#086a64}nav a{color:#70e4c8;margin-right:23px;text-decoration:none;font-weight:600}
+section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce6eb;border-radius:14px}h2{font-size:23px;line-height:1.45;margin-bottom:14px}h2 span{color:#008573;font-size:18px;margin-right:13px}p+p{margin-top:10px}b,strong{color:#026b62}img{display:block;margin:15px auto 0;width:100%;height:auto;border-radius:10px;border:1px solid #dae5ec}figcaption{color:#567181;font-size:14px;margin-top:7px}figure{margin:20px 0 0}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;border-bottom:1px solid #e3ebef;padding:10px 9px}th{background:#eff6f7}code,kbd{background:#eef4f6;padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}ol{padding-left:24px;margin:7px 0 17px}li{margin:6px 0}aside{background:#eaf8f4;padding:12px 17px;border-left:4px solid #0c907e;margin:16px 0 0}small{font-size:14px;color:#587081;display:block;margin-top:12px}footer{text-align:center;font-size:13px;margin-top:24px;color:#647988}
+@media(max-width:660px){main{padding:10px}header,section{padding:19px 16px}body{font-size:15px}h1{font-size:25px}td,th{font-size:13px;padding:6px}}@media print{body{background:white}main{padding:0}section{break-inside:avoid}nav{display:none}}
+
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}.pair figure{margin:0}figure.sm{max-width:650px;margin:auto}h3{font-size:17px;color:#134f59}img{height:auto} @media(max-width:790px){.pair{display:block}}
+</style></head><body><main>
+<header><h1>VPN-switch 2.0 · 通用版</h1>
+<p>一条订阅、一份文件或一个本机代理端口，都可以是一条线路。线路数量不再固定为三条。</p>
+<nav><a href="#add">接入线路</a><a href="#switch">切换和分流</a><a href="#meter">流量分配</a><a href="#help">更新与恢复</a></nav></header>
+<section id="add"><h2><span>01</span>＋ 添加线路</h2>
+<p>先退出旧版，再双击 <b>VPN-switch.exe</b>。打开时只读本机缓存，不会自动接管代理。已有的 Clash Verge 订阅和艾可云本机缓存可以直接选择。需要其他来源时点击右侧「＋ 添加线路」。</p>
+<figure><img src="data:image/png;base64,@@SIX@@" alt="六条线路的界面示例，含本地端口和本地文件"><figcaption>六线路演示：前三条来自这台电脑，后三条是测试用配置，并未加入你的实际设置。</figcaption></figure>
+<table><thead><tr><th>你手上有什么？</th><th>选择来源</th><th>下一步</th></tr></thead><tbody>
+<tr><td>机场或服务商的订阅 URL</td><td>订阅链接</td><td>取名，粘贴 HTTPS 地址，点「读取并添加」。</td></tr>
+<tr><td>本地订阅文件</td><td>本地配置文件</td><td>选择文件；多个文件可直接拖入主窗口。</td></tr>
+<tr><td>已在运行的其他客户端</td><td>HTTP / 混合端口 或 SOCKS5</td><td>查找该客户端的本机监听端口并填入。认证可选。</td></tr>
+<tr><td>一段节点分享文本</td><td>粘贴节点链接或配置文本</td><td>粘贴节点链接、Base64 或 Clash 配置正文。</td></tr></tbody></table>
+<div class="pair"><figure><img src="data:image/png;base64,@@URL@@" alt="接入 HTTPS 订阅"><figcaption>链接只在主动添加或更新时请求。请勿分享含令牌的链接。</figcaption></figure><figure><img src="data:image/png;base64,@@LOCAL@@" alt="接入本机 HTTP 或混合端口"><figcaption>端口号以你自己的客户端为准；图中为示例，不是固定值。</figcaption></figure></div>
+<aside><b>区分两个端口：</b> 顶部的 <code>17890</code> 是 VPN-switch 接收程序流量的入口。「添加线路」中填写其他客户端监听的端口，必须与自己的入口不同。保持那个客户端运行，不要让它再把流量转回本工具。</aside>
+<small>文件支持含内联代理的 Clash/Mihomo YAML 或同结构 JSON、常见节点链接和 Base64 文本。不一定支持服务商私有格式或仅含外部 providers 的配置，这种情况下建议使用原客户端本机端口。</small></section>
+<section id="switch"><h2><span>02</span>默认走代理，指定应用或网页例外</h2>
+<ol><li>在「线路管理」为每条线路选好节点。点「设为主线」或使用上方主线路列表。可先在「规则试算」离线验证。</li>
+<li>点击「分流规则」；输入域名、网址或程序名，选择出口再点添加。也可以拖入程序、快捷方式或网页链接，或从运行中选择。每条新增线路会自动成为可选出口。</li>
+<li>按 <kbd>Ctrl + S</kbd> 保存。点击「启动分流」后再确认接管。只想让个别软件接入，可以选择<b>仅本地端口</b>，再在该软件中填写顶部 HTTP / SOCKS5 入口。</li>
+<li>运行时若没有其他待保存改动，可直接从主线路列表或托盘切换。其他改动点击「保存并应用」后生效。应用配置会断开旧连接，长下载可能需要重试。</li></ol>
+<table><thead><tr><th>例子</th><th>怎么设</th></tr></thead><tbody>
+<tr><td>浏览器走线路一，某个视频站直连</td><td>给 chrome.exe 选线路一，再给网站根域名选「直连」。</td></tr>
+<tr><td>工作软件固定用另一条线路</td><td>拖入程序快捷方式，指定该线路。切换主线时它不会跟着切。</td></tr>
+<tr><td>同一个订阅的两个节点同时使用</td><td>用不同的名称导入同一份本地文件两次，各选一个节点，分配给不同程序。</td></tr>
+<tr><td>仅少量对象走代理</td><td>设为「默认直连」，给特定对象选择指定线路或「跟随主线路」。</td></tr></tbody></table>
+<aside>优先级：阻止 → 本地地址 → 网站 → 程序 → 默认策略。同类自定义规则优先于预设。程序按进程文件名匹配，域名包含子域名，不按网页路径区分。</aside>
+<p style="margin-top:15px">仅控制经过本工具入口的连接，不是整机防火墙。部分游戏、UDP、自带代理或绕过系统设置的应用可能不受控。建议关闭其他客户端的 TUN 和系统代理守护，以免抢占或重复代理。</p>
+</section>
+<section id="meter"><h2><span>03</span>查看流量分配</h2>
+<p>「流量看板」可以按线路、程序或域名筛选，查看下载、上传和速度。勾选「仅代理」找出最消耗套餐的对象，选中一行就能添加直连规则，再保存并应用。</p>
+<figure><img src="data:image/png;base64,@@DASH@@" alt="流量看板示例"><figcaption>模拟数据。取消「按网站展开」即按程序和线路汇总。</figcaption></figure>
+<h3>线路再多，也能看清哪条用了多少</h3>
+<p>点「线路用量」查看本次会话各线路的使用量和占比。点击线路名称可以回到明细并自动筛选。</p>
+<figure class="sm"><img src="data:image/png;base64,@@USAGE@@" alt="多条线路流量占比示例"><figcaption>模拟用量，不是你的个人上网记录。统计仅限本工具，短连接可能未归属，套餐倍率和协议开销不包含在内。</figcaption></figure></section>
+<section id="help"><h2><span>04</span>更新、迁移与恢复</h2>
+<p><b>新增 Clash Verge 订阅：</b>勾选「自动发现线路」，按 <kbd>F5</kbd> 重读本机。自动发现的配置移除后不会反复出现；点「找回已移除」即可重新发现。</p>
+<p><b>更新链接：</b>选择「管理 → 更新此订阅」或「更新链接订阅」。失败保留上次缓存。更新后若原节点消失，请手动重选。改名不影响规则；移除仍被指定的线路须确认，其引用会改为「阻止」。</p>
+<p><b>停止：</b>关闭窗口或「停止并恢复」会尝试还原 Windows 代理。「收至托盘」继续运行。异常退出可重开工具或完全退出后双击「恢复系统代理.cmd」。如果使用了仅本地端口，请自行撤销目标程序里的代理设置。</p>
+<p><b>移到其他电脑：</b>需 Windows x64、.NET Framework 4.8 和兼容的 Mihomo 内核，无需 Python。在「线路管理」底部选择受信任的内核文件。设置和订阅缓存以当前 Windows 账号加密，不要从其他账号直接复制，重新导入即可。</p>
+<small>2.0 单独保存到 %LOCALAPPDATA%\VPN-switch\universal.bin。1.0 保留原设置，不要让两个版本同时运行。更多限制及格式说明见 README.md。</small>
+</section><footer>VPN-switch 2.0 · Windows x64 · 本页可离线查看</footer></main></body></html>

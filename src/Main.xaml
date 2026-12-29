@@ -1,0 +1,351 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="VPN-switch" Width="1092" Height="800" MinWidth="955" MinHeight="670" WindowStartupLocation="CenterScreen"
+ FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" Background="#F3F6F9" Foreground="#162E3B"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" SnapsToDevicePixels="True" AllowDrop="True">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Ink" Color="#172F40"/>
+  <SolidColorBrush x:Key="Muted" Color="#617687"/>
+  <SolidColorBrush x:Key="Teal" Color="#00786D"/>
+  <SolidColorBrush x:Key="Hair" Color="#DAE4EB"/>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="#F1F5F8"/>
+   <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="14,0"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Medium"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="surface" CornerRadius="7" Padding="{TemplateBinding Padding}" BorderThickness="1"
+       BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+       <Grid>
+        <Border x:Name="shade" Margin="-6,0" CornerRadius="6"/>
+        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="BorderBrush" Value="#54B5AA"/><Setter TargetName="shade" Property="Background" Value="#0D078878"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="surface" Property="BorderBrush" Value="#24998A"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="surface" Property="Opacity" Value=".7"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="surface" Property="Opacity" Value=".48"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{StaticResource Teal}"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Foreground" Value="#445E70"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="11,0"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="FontSize" Value="13"/><Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="Height" Value="36"/><Setter Property="BorderBrush" Value="#CDDCE5"/><Setter Property="Padding" Value="11,0"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="TextBox">
+      <Border x:Name="outline" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+       <Grid><TextBlock x:Name="hint" Text="{TemplateBinding Tag}" Visibility="Collapsed" Margin="11,0,5,0" TextTrimming="CharacterEllipsis" Foreground="#778D9D" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        <ScrollViewer x:Name="PART_ContentHost" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="Text" Value=""><Setter TargetName="hint" Property="Visibility" Value="Visible"/></Trigger>
+       <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="outline" Property="BorderBrush" Value="#059B89"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".7"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="ComboBoxItem">
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="10,8"/><Setter Property="FontSize" Value="13"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="ComboBoxItem">
+     <Border x:Name="box" Background="White" Padding="{TemplateBinding Padding}" CornerRadius="4">
+      <ContentPresenter TextElement.Foreground="#163747"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="box" Property="Background" Value="#DAF4ED"/></Trigger>
+      <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="box" Property="Background" Value="#E8EFF5"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="Height" Value="36"/><Setter Property="MaxDropDownHeight" Value="340"/>
+   <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="#F7F9FB"/>
+   <Setter Property="BorderBrush" Value="#DCE5EC"/><Setter Property="FontSize" Value="13"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="ComboBox">
+     <Grid>
+      <ToggleButton Focusable="False" ClickMode="Press" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+       <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+        <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="BorderBrush" Value="#42BAA9"/></Trigger>
+         <Trigger Property="IsChecked" Value="True"><Setter TargetName="bg" Property="BorderBrush" Value="#169C8B"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></ToggleButton.Template>
+      </ToggleButton>
+      <TextBlock Margin="11,0,29,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="{TemplateBinding Text}" Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis"/>
+      <Path Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M0 0 L4 4 8 0" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.4" IsHitTestVisible="False"/>
+      <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Placement="Bottom" Focusable="False" PopupAnimation="Fade">
+       <Border Margin="0,3,0,2" Background="White" BorderBrush="#BFD1DB" BorderThickness="1" Padding="4" CornerRadius="7" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="720" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+       </Border>
+      </Popup>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".64"/></Trigger>
+      <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#16A48C"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="#385567"/>
+  </Style>
+  <Style x:Key="Switch" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="CheckBox">
+     <Border x:Name="track" Width="34" Height="20" CornerRadius="10" Background="#BCCCD6">
+      <Ellipse x:Name="knob" Margin="3" Width="14" Height="14" Fill="White" HorizontalAlignment="Left"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsChecked" Value="True"><Setter TargetName="track" Property="Background" Value="#078679"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="track" Property="Opacity" Value=".75"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Tab" TargetType="RadioButton">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#62798B"/><Setter Property="Margin" Value="0,0,27,0"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="RadioButton">
+     <Border x:Name="line" BorderBrush="Transparent" Background="Transparent" BorderThickness="0,0,0,3" Padding="2,2,2,0">
+      <ContentPresenter VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#008578"/></Trigger>
+      <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="#00776D"/><Setter Property="FontWeight" Value="SemiBold"/><Setter TargetName="line" Property="BorderBrush" Value="#008578"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Small" TargetType="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style x:Key="Cap" TargetType="TextBlock" BasedOn="{StaticResource Small}"><Setter Property="Foreground" Value="#B4CAD2"/><Setter Property="Margin" Value="1,0,0,6"/></Style>
+  <Style x:Key="DarkCombo" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"><Setter Property="Background" Value="#244858"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#40606F"/><Setter Property="FontSize" Value="14"/></Style>
+  <Style TargetType="DataGridColumnHeader">
+   <Setter Property="Background" Value="#F0F5F8"/><Setter Property="Foreground" Value="#5A7285"/><Setter Property="FontSize" Value="12"/>
+   <Setter Property="Height" Value="32"/><Setter Property="Padding" Value="9,0"/><Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style TargetType="DataGridCell">
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="8,0"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell">
+    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border>
+   </ControlTemplate></Setter.Value></Setter>
+   <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#006959"/><Setter Property="Background" Value="#DDF4EF"/></Trigger></Style.Triggers>
+  </Style>
+  <Style x:Key="Cell" TargetType="TextBlock">
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </Style>
+ </Window.Resources>
+ <Grid Name="Shell" Margin="25,0">
+  <Grid.RowDefinitions><RowDefinition Height="75"/><RowDefinition Height="98"/><RowDefinition Height="103"/><RowDefinition Height="*"/><RowDefinition Height="39"/></Grid.RowDefinitions>
+  <Grid>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Border Width="38" Height="38" CornerRadius="11" Background="#007D70">
+     <Path Data="M8,14 L29,14 23,8 M30,24 L9,24 15,30" Stroke="White" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+    </Border>
+    <TextBlock Text="VPN-switch" Margin="12,0,12,2" VerticalAlignment="Center" FontFamily="Segoe UI" FontSize="25" FontWeight="SemiBold"/>
+    <Border Name="StatusBox" Background="#E2E9EF" CornerRadius="13" Height="26" Padding="10,0">
+     <StackPanel Orientation="Horizontal"><Ellipse Name="Dot" Fill="#708493" Width="7" Height="7" Margin="0,0,6,0"/><TextBlock Name="State" Text="未启动" Style="{StaticResource Small}"/></StackPanel>
+    </Border>
+    <TextBlock Name="OsLabel" Style="{StaticResource Small}" Margin="15,1,0,0" MaxWidth="322" TextTrimming="CharacterEllipsis"/>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+    <Button Name="Reload" Content="重读本机" Style="{StaticResource Ghost}" ToolTip="从本机缓存重新加载，不请求订阅服务器"/>
+    <Button Name="Help" Content="使用说明" Style="{StaticResource Ghost}"/>
+    <Button Name="Tray" Content="收至托盘" Style="{StaticResource Ghost}"/>
+   </StackPanel>
+  </Grid>
+  <Border Grid.Row="1" Background="#142F40" CornerRadius="13" Padding="22,0">
+   <Grid VerticalAlignment="Center">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.32*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <StackPanel Margin="0,0,17,0">
+     <TextBlock Text="未匹配的流量" Style="{StaticResource Cap}"/>
+     <ComboBox Name="Mode" Style="{StaticResource DarkCombo}"/>
+    </StackPanel>
+    <StackPanel Grid.Column="1" Margin="0,0,17,0">
+     <TextBlock Text="接管范围" Style="{StaticResource Cap}"/><ComboBox Name="Scope" Style="{StaticResource DarkCombo}"/>
+    </StackPanel>
+    <StackPanel Grid.Column="2">
+     <TextBlock Text="本地入口   ·   HTTP / SOCKS5" Style="{StaticResource Cap}"/>
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Text="127.0.0.1 :" VerticalAlignment="Center" Foreground="#E3F1F6" FontFamily="Consolas" FontSize="15"/>
+      <TextBox Name="Port" FontFamily="Consolas" FontSize="15" Width="66" Padding="8,0" Margin="5,0,4,0" MaxLength="5" Foreground="White" Background="#244858" BorderBrush="#40606F"/>
+      <Button Name="Copy" Content="复制" Height="32" Padding="7,0" FontSize="12" Foreground="#AAE5DC" Background="Transparent"/>
+     </StackPanel>
+    </StackPanel>
+    <Button Grid.Column="3" Name="Save" Content="保存设置" Height="42" Padding="18,0" Background="#264555" Foreground="White" BorderBrush="#486776"/>
+    <Button Grid.Column="4" Name="Power" Content="启动分流" Width="130" Height="42" Margin="12,0,0,0" Background="#63E0C2" Foreground="#102F36" FontSize="15" FontWeight="Bold"/>
+   </Grid>
+  </Border>
+  <Border Grid.Row="2" Background="White" BorderThickness="1" BorderBrush="#D9E5EC" Padding="19,0" Margin="0,12" CornerRadius="12">
+   <Grid VerticalAlignment="Center">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto"/><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="1.70*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <TextBlock Text="主线路" Margin="0,0,13,0" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#006C61"/>
+    <ComboBox Grid.Column="1" Name="PrimaryLine" FontSize="14" Background="#E8F7F3" Foreground="#00695E" BorderBrush="#BEE4D9" Height="39"/>
+    <TextBlock Grid.Column="2" Text="节点" Margin="23,0,13,0" VerticalAlignment="Center" FontWeight="Medium"/>
+    <ComboBox Grid.Column="3" Name="PrimaryNode" Height="39"/>
+    <Button Grid.Column="4" Name="TestNode" Content="检测" ToolTip="通过当前主线路检测一次连通性" Margin="9,0,0,0" MinWidth="65" Height="39"/>
+    <Button Grid.Column="5" Name="AddSource" Content="＋ 添加线路" Style="{StaticResource Primary}" Margin="14,0,0,0" Height="39" Padding="18,0"/>
+   </Grid>
+  </Border>
+  <Border Grid.Row="3" Background="White" CornerRadius="13" BorderThickness="1" BorderBrush="#DEE7ED">
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Border BorderBrush="#E3EBF1" BorderThickness="0,0,0,1">
+     <Grid Margin="20,0">
+      <StackPanel Orientation="Horizontal">
+       <RadioButton Name="Tab4" Content="线路管理" Style="{StaticResource Tab}"/>
+       <RadioButton Name="Tab0" Content="分流规则" IsChecked="True" Style="{StaticResource Tab}"/>
+       <RadioButton Name="Tab1" Content="流量看板" Style="{StaticResource Tab}"/>
+       <RadioButton Name="Tab2" Content="常用预设" Style="{StaticResource Tab}"/>
+       <RadioButton Name="Tab3" Content="规则试算" Style="{StaticResource Tab}"/>
+      </StackPanel>
+      <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+       <TextBlock Name="TabHint" Style="{StaticResource Small}"/>
+       <Button Name="Distribution" Margin="12,0,0,0" Visibility="Collapsed" Padding="9,0" FontSize="12" Height="29" Content="线路用量" Background="#E3F5F1" Foreground="#006F65"/>
+       <Button Name="ResetTotals" Margin="8,0,0,0" Visibility="Collapsed" Padding="9,0" FontSize="12" Height="29" Content="清空统计"/>
+      </StackPanel>
+     </Grid>
+    </Border>
+    <Grid Grid.Row="1" Name="View4" Margin="20,0,15,7" Visibility="Collapsed">
+     <Grid.RowDefinitions><RowDefinition Height="62"/><RowDefinition Height="30"/><RowDefinition Height="*"/><RowDefinition Height="43"/></Grid.RowDefinitions>
+     <Grid Margin="0,0,5,0">
+      <StackPanel Orientation="Horizontal">
+       <TextBox Name="FindSource" Width="205" Height="33" Tag="按名称或类型搜索"/>
+       <CheckBox Name="AutoSync" Margin="16,0,0,0" Content="自动发现线路" ToolTip="启动与重读时从 Clash Verge 和艾可云发现新配置，不自动访问订阅链接"/>
+       <Button Name="RecoverSources" Content="找回已移除" Margin="10,0,0,0" Padding="9,0" Height="32" ToolTip="重新接入曾手动移除的自动发现线路"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <Button Name="ImportFiles" Content="导入文件" Height="33"/>
+       <Button Name="UpdateFeeds" Content="更新链接订阅" Margin="8,0,0,0" Height="33" ToolTip="逐个更新手动添加的订阅链接。失败会保留上一次的缓存。"/>
+      </StackPanel>
+     </Grid>
+     <Border Grid.Row="1" CornerRadius="5" Background="#F1F5F8" Margin="0,0,5,0" Padding="12,0">
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="215"/><ColumnDefinition Width="*"/><ColumnDefinition Width="87"/><ColumnDefinition Width="91"/><ColumnDefinition Width="68"/></Grid.ColumnDefinitions>
+       <TextBlock Text="线路 / 来源" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="当前节点" Style="{StaticResource Small}"/>
+       <TextBlock Grid.Column="2" Text="主线路" HorizontalAlignment="Center" Style="{StaticResource Small}"/>
+       <TextBlock Grid.Column="3" Text="连通性" HorizontalAlignment="Center" Style="{StaticResource Small}"/>
+       <TextBlock Grid.Column="4" Text="操作" HorizontalAlignment="Center" Style="{StaticResource Small}"/>
+      </Grid>
+     </Border>
+     <ScrollViewer Grid.Row="2" Name="FeedScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Name="FeedRows"/>
+     </ScrollViewer>
+     <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="#E2EBF0" Margin="0,0,6,0">
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock Name="CoreLabel" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" Margin="0,0,9,0"/>
+       <Button Grid.Column="1" Content="自动查找" Style="{StaticResource Ghost}" Name="AutoCore" Height="29"/>
+       <Button Grid.Column="2" Content="选择内核" Name="PickCore" Height="30" Padding="12,0"/>
+      </Grid>
+     </Border>
+    </Grid>
+    <Grid Grid.Row="1" Name="View0" Margin="20,0,15,8">
+     <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="32"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <Grid Margin="0,0,5,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="169"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBox Name="Input" AcceptsReturn="True" Tag="输入网址或程序名，拖入 .exe、快捷方式或网页链接" ToolTip="可粘贴多行，每行一个。按 Enter 添加，Shift + Enter 换行。"/>
+      <Button Grid.Column="1" Name="Pick" Content="选程序" Margin="9,0,0,0"/>
+      <ComboBox Grid.Column="2" Name="Action" Margin="12,0,0,0"/>
+      <Button Grid.Column="3" Name="Add" Content="＋ 添加" Style="{StaticResource Primary}" Width="90" Margin="9,0,0,0"/>
+     </Grid>
+     <Border Grid.Row="1" Background="#F1F5F8" CornerRadius="5" Margin="0,0,5,0">
+      <Grid Margin="13,0,0,0">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="63"/><ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="174"/><ColumnDefinition Width="71"/></Grid.ColumnDefinitions>
+       <TextBlock Text="启用" Style="{StaticResource Small}"/>
+       <TextBlock Grid.Column="1" Text="类型" Style="{StaticResource Small}"/>
+       <TextBlock Grid.Column="2" Text="应用或网站" Style="{StaticResource Small}"/>
+       <TextBlock Grid.Column="3" Text="出口" Style="{StaticResource Small}"/>
+       <TextBlock Grid.Column="4" Text="操作" Style="{StaticResource Small}" HorizontalAlignment="Center"/>
+      </Grid>
+     </Border>
+     <ScrollViewer Name="ListScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Name="Rows"/>
+     </ScrollViewer>
+    </Grid>
+    <Grid Name="View1" Visibility="Collapsed" Grid.Row="1" Margin="20,0,20,8">
+     <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition Height="49"/><RowDefinition Height="*"/><RowDefinition Height="38"/></Grid.RowDefinitions>
+     <UniformGrid Name="Totals" Columns="4" Margin="-5,12,-5,0"/>
+     <Grid Grid.Row="1">
+      <StackPanel Orientation="Horizontal">
+       <ComboBox Name="Outlet" Height="31" Width="201" Margin="0,0,9,0"/>
+       <TextBox Name="Search" Height="31" Width="155" Tag="搜索程序或域名"/>
+       <CheckBox Name="Detail" Margin="14,0,0,0" Content="按网站展开" IsChecked="True"/>
+       <CheckBox Name="Live" Margin="10,0,0,0" Content="仅活跃"/>
+       <CheckBox Name="Proxied" Margin="10,0,0,0" Content="仅代理"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <Button Name="DirectApp" Content="程序直连" Height="30" Padding="10,0" IsEnabled="False"/>
+       <Button Name="DirectWeb" Content="网站直连" Height="30" Padding="10,0" Margin="7,0,0,0" IsEnabled="False"/>
+      </StackPanel>
+     </Grid>
+     <Grid Grid.Row="2">
+      <DataGrid Name="Traffic" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" RowHeight="32" FontSize="13" CanUserSortColumns="False" CanUserReorderColumns="False" BorderThickness="0" SelectionMode="Single" CanUserResizeRows="False" HorizontalScrollBarVisibility="Disabled" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EBF0F3" Background="White" Foreground="#234455">
+       <DataGrid.Columns>
+        <DataGridTextColumn Header="程序" Width="1.45*" ElementStyle="{StaticResource Cell}" Binding="{Binding App}"/>
+        <DataGridTextColumn Header="目标" Width="2.25*" ElementStyle="{StaticResource Cell}" Binding="{Binding Host}"/>
+        <DataGridTextColumn Header="出口" Width="1.15*" ElementStyle="{StaticResource Cell}" Binding="{Binding Route}"/>
+        <DataGridTextColumn Header="下载" Width="1*" ElementStyle="{StaticResource Cell}" Binding="{Binding Download}"/>
+        <DataGridTextColumn Header="上传" Width="1*" ElementStyle="{StaticResource Cell}" Binding="{Binding Upload}"/>
+        <DataGridTextColumn Header="总速率" Width="1.1*" ElementStyle="{StaticResource Cell}" Binding="{Binding Speed}"/>
+        <DataGridTextColumn Header="活跃" Width=".55*" ElementStyle="{StaticResource Cell}" Binding="{Binding Active}"/>
+        <DataGridTextColumn Header="最近" Width=".95*" ElementStyle="{StaticResource Cell}" Binding="{Binding Stamp}"/>
+       </DataGrid.Columns>
+      </DataGrid>
+      <TextBlock Name="TrafficEmpty" Text="启动后，这里会显示经过 VPN-switch 的连接。" Foreground="#657C8C" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="0,26,0,0"/>
+     </Grid>
+     <TextBlock Name="TrafficNote" Grid.Row="3" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis"/>
+    </Grid>
+    <ScrollViewer Name="View2" Grid.Row="1" Margin="15,11,10,12" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+     <UniformGrid Name="Presets" Columns="2"/>
+    </ScrollViewer>
+    <Grid Name="View3" Grid.Row="1" Margin="25,12,25,15" Visibility="Collapsed">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.15*"/></Grid.ColumnDefinitions>
+     <StackPanel VerticalAlignment="Center" Margin="0,0,26,0">
+      <TextBlock Text="模拟一次访问" FontWeight="SemiBold" FontSize="17" Margin="0,0,0,10"/>
+      <TextBox Name="TryApp" Tag="程序名，例如 chrome.exe" Margin="0,0,0,9"/>
+      <TextBox Name="TrySite" Tag="域名或完整网址，例如 www.bilibili.com" Margin="0,0,0,12"/>
+      <Button Name="Simulate" Content="查看匹配结果" Style="{StaticResource Primary}"/>
+     </StackPanel>
+     <Border Grid.Column="1" CornerRadius="10" Background="#EDF7F5" VerticalAlignment="Center" Padding="23,18">
+      <StackPanel>
+       <TextBlock Text="预计出口" Foreground="#456D6C" FontSize="13"/>
+       <TextBlock Name="Result" Text="等待试算" Foreground="#006D62" FontSize="24" FontWeight="SemiBold" Margin="0,4,0,7"/>
+       <TextBlock Name="Reason" TextWrapping="Wrap" LineHeight="22" Foreground="#385A5C" FontSize="13" Text="填写程序、域名或两者。只按照编辑中的规则判断，不会发出网络请求。"/>
+       <Border BorderThickness="0,1,0,0" BorderBrush="#C7E5DF" Margin="0,10,0,0" Padding="0,10,0,0">
+        <TextBlock Text="优先级：阻止 → 本地地址 → 网站 → 程序 → 默认策略。&#10;同类规则先看自定义，再看预设。" TextWrapping="Wrap" FontSize="12" Foreground="#557574" LineHeight="20"/>
+       </Border>
+      </StackPanel>
+     </Border>
+    </Grid>
+   </Grid>
+  </Border>
+  <Grid Grid.Row="4">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <TextBlock Name="Message" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" Margin="3,0,15,0" Text="正在读取本机订阅…"/>
+   <TextBlock Grid.Column="1" Name="Speed" Style="{StaticResource Small}" Text="仅统计经过本机入口的流量"/>
+  </Grid>
+ </Grid>
+</Window>
