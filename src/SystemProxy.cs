@@ -184,7 +184,7 @@ namespace SwitchDesk {
             Waiting=false;released=null;observed=null;misses=0;
             if(Pending)throw new Exception("检测到上次代理备份，请先恢复。");
             var old=os.Read();
-            if(confirmed!=null && !confirmed.Same(old))throw new Exception("确认后系统代理发生变化，请重新启动分流。");
+            if(confirmed!=null && !confirmed.Same(old))throw new Exception("启动过程中系统代理发生变化，未接管。请重新启动分流。");
             if((old.Flags&4)!=0)throw new Exception("当前有 PAC 自动脚本，请先手动停用或选择「仅本地端口」。");
             var target=new ProxyState{Flags=3,Server="127.0.0.1:"+port,Bypass="localhost;127.*;[::1];<local>"};
             if(old.Server==target.Server && (old.Flags&2)!=0)throw new Exception("系统原本已指向同一端口，请更换本地端口后再接管。");

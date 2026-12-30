@@ -1,0 +1,74 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Margin="22,16,22,18">
+ <Grid.Resources>
+  <Style x:Key="Hint" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#607787"/>
+   <Setter Property="Margin" Value="0,5,0,0"/><Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DBE6EC"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/>
+   <Setter Property="Padding" Value="16,12"/>
+  </Style>
+ </Grid.Resources>
+ <Grid.RowDefinitions>
+  <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+  <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+ </Grid.RowDefinitions>
+ <StackPanel Margin="0,0,0,14">
+  <TextBlock Text="启动与窗口" FontSize="21" FontWeight="SemiBold"/>
+  <TextBlock Text="保存后生效，不会重启分流或更改当前线路。" Style="{StaticResource Hint}"/>
+ </StackPanel>
+ <Border Grid.Row="1" Style="{StaticResource Card}">
+  <StackPanel>
+   <Grid>
+    <TextBlock Text="点击关闭按钮 × 时" VerticalAlignment="Center" FontWeight="Medium"/>
+    <ComboBox Name="CloseChoice" Width="214" HorizontalAlignment="Right" Height="36"/>
+   </Grid>
+   <TextBlock Name="CloseHint" Style="{StaticResource Hint}" Foreground="#00786D" Margin="0,10,0,2"/>
+  </StackPanel>
+ </Border>
+ <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="16,4">
+  <StackPanel>
+   <Grid Height="66">
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock Text="开机启动"/>
+     <TextBlock Name="LoginHint" Text="登录 Windows 时打开主窗口，不自动分流。" Style="{StaticResource Hint}"/>
+    </StackPanel>
+    <Button Name="UseCurrent" Content="改用当前版本" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0,0,48,0" Height="30" FontSize="12" Padding="9,0" Foreground="#00786D"/>
+    <CheckBox Name="LoginOption" AutomationProperties.Name="开机启动" Style="{DynamicResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+   </Grid>
+   <Border Height="1" Background="#ECF1F4"/>
+   <Grid Height="66">
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock Text="最小化时收至托盘"/>
+     <TextBlock Text="点击「－」时隐藏任务栏窗口，不影响关闭按钮。" Style="{StaticResource Hint}"/>
+    </StackPanel>
+    <CheckBox Name="MinToTray" AutomationProperties.Name="最小化时收至托盘" Style="{DynamicResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+   </Grid>
+   <Border Height="1" Background="#ECF1F4"/>
+   <Grid Height="66">
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock Text="成功启动分流后收至托盘"/>
+     <TextBlock Text="仅在手动启动成功后生效，开机仍只打开主窗口。" Style="{StaticResource Hint}"/>
+    </StackPanel>
+    <CheckBox Name="HideOnStart" AutomationProperties.Name="成功启动分流后收至托盘" Style="{DynamicResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+   </Grid>
+   <Border Height="1" Background="#ECF1F4"/>
+   <Grid Height="66">
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock Text="分流运行时，退出前先确认"/>
+     <TextBlock Text="收至托盘或最小化不会弹出确认框。" Style="{StaticResource Hint}"/>
+    </StackPanel>
+    <CheckBox Name="ConfirmExit" AutomationProperties.Name="退出前确认" Style="{DynamicResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+   </Grid>
+  </StackPanel>
+ </Border>
+ <TextBlock Name="PreferencesNote" Grid.Row="3" VerticalAlignment="Center" Style="{StaticResource Hint}" Margin="1,4,0,4" Text="双击托盘图标或再次运行 VPN-switch 可打开主窗口。"/>
+ <Grid Grid.Row="4">
+  <Button Name="ExitNow" Content="退出并恢复" Foreground="#AC463A" Style="{DynamicResource Ghost}" HorizontalAlignment="Left" ToolTip="退出程序并尝试恢复原系统代理（Ctrl + Q）"/>
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <Button Content="取消" Name="DiscardOptions" IsCancel="True" Style="{DynamicResource Ghost}" Margin="0,0,10,0"/>
+   <Button Content="保存设置" Name="ApplyOptions" IsDefault="True" Style="{DynamicResource Primary}" Padding="20,0"/>
+  </StackPanel>
+ </Grid>
+</Grid>

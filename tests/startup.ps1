@@ -36,7 +36,22 @@ try {
     Write-Output "PASS clean startup without activating any network changes"
 } finally {
     if (!$p.HasExited) {
-        [void]$p.CloseMainWindow()
+        # Closing the main window can now leave the process in the tray.
+        $invoke=[System.Windows.Automation.InvokePattern]::Pattern
+        (FindControl 'Preferences').GetCurrentPattern($invoke).Invoke()
+        $deadline=[DateTime]::UtcNow.AddSeconds(6)
+        $processCondition=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty,$p.Id)
+        $exitCondition=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'ExitNow')
+        do {
+            Start-Sleep -Milliseconds 100
+            $top=[System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,$processCondition)
+            foreach ($window in $top) {
+                $quit=$window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$exitCondition)
+                if ($quit) {break}
+            }
+        } until ($quit -or [DateTime]::UtcNow -ge $deadline)
+        if (!$quit) {throw "No exit button for test instance: $($p.Id)"}
+        $quit.GetCurrentPattern($invoke).Invoke()
         if (!$p.WaitForExit(6500)) {throw "Release test instance still open: $($p.Id)"}
         Write-Output "Released window exit: $($p.ExitCode)"
     }

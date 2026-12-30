@@ -38,6 +38,7 @@ namespace SwitchDesk {
                 if(args.Contains("--compare-v1")){LegacyCheck(c,catalog);return 0;}
                 Visual(catalog,c.Copy());
                 if(args.Contains("--visual"))return 0;
+                LoginChecks(catalog,c.Copy());
                 Policies(catalog);
                 Recovery();
                 Universal(c,catalog);
@@ -57,6 +58,7 @@ namespace SwitchDesk {
                 }
                 Routing();
                 UiSession(catalog,c.Copy());
+                WindowChecks(catalog,c.Copy());
                 Ok(now.Same(new WindowsProxy().Read()),"actual Windows proxy unchanged");
                 Console.WriteLine("ALL PASSED: "+n);return 0;
             } catch(Exception ex) {Console.Error.WriteLine(ex);return 1;}

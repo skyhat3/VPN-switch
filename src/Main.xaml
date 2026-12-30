@@ -183,6 +183,9 @@
  <Grid Name="Shell" Margin="25,0">
   <Grid.RowDefinitions><RowDefinition Height="75"/><RowDefinition Height="98"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="39"/></Grid.RowDefinitions>
   <Grid>
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+   </Grid.ColumnDefinitions>
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <Border Width="38" Height="38" CornerRadius="11" Background="#007D70">
      <Path Data="M8,14 L29,14 23,8 M30,24 L9,24 15,30" Stroke="White" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
@@ -191,10 +194,11 @@
     <Border Name="StatusBox" Background="#E2E9EF" CornerRadius="13" Height="26" Padding="10,0">
      <StackPanel Orientation="Horizontal"><Ellipse Name="Dot" Fill="#708493" Width="7" Height="7" Margin="0,0,6,0"/><TextBlock Name="State" Text="未启动" Style="{StaticResource Small}"/></StackPanel>
     </Border>
-    <TextBlock Name="OsLabel" Style="{StaticResource Small}" Margin="15,1,0,0" MaxWidth="322" TextTrimming="CharacterEllipsis"/>
    </StackPanel>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <TextBlock Grid.Column="1" Name="OsLabel" Style="{StaticResource Small}" Margin="15,1,12,0" TextTrimming="CharacterEllipsis"/>
+   <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
     <Button Name="Reload" Content="重读本机" Style="{StaticResource Ghost}" ToolTip="从本机缓存重新加载，不请求订阅服务器"/>
+    <Button Name="Preferences" Content="设置" Style="{StaticResource Ghost}" ToolTip="开机启动、关闭窗口、最小化和退出设置" Foreground="#00786D" FontWeight="SemiBold"/>
     <Button Name="Help" Content="使用说明" Style="{StaticResource Ghost}"/>
     <Button Name="Tray" Content="收至托盘" Style="{StaticResource Ghost}"/>
    </StackPanel>

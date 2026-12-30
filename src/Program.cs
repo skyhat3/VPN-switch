@@ -4,6 +4,12 @@ using System.Threading;
 namespace SwitchDesk {
     internal static class Program {
         internal const string MutexId=@"Local\VPN-switch-Desk-1308";
+        const string ShowId=MutexId+"-show";
+        static bool RequestShow() {
+            try {using(var signal=EventWaitHandle.OpenExisting(ShowId)){return signal.Set();}}
+            catch(WaitHandleCannotBeOpenedException){return false;}
+            catch(UnauthorizedAccessException){return false;}
+        }
         [STAThread]
         static int Main(string[] args) {
             Embedded.Init();
@@ -11,6 +17,8 @@ namespace SwitchDesk {
             if(args.Length>0 && args[0]=="--watch")return Lease.WatchMain(args);
             using(var mutex=new Mutex(false,MutexId)) {
                 try {if(!mutex.WaitOne(0)){
+                    if(args.Length==1 && args[0]==LoginShortcut.Argument)return 0;
+                    if(args.Length==0 && RequestShow())return 0;
                     MessageBox.Show("VPN-switch 已在运行。请从任务栏或通知区域打开，先停止分流再恢复。","VPN-switch");return 0;
                 }}catch(AbandonedMutexException){}
                 Desk main=null;
@@ -25,7 +33,14 @@ namespace SwitchDesk {
                     var application=new Application();
                     main=new Desk(data,os,false);
                     application.SessionEnding+=(s,e)=>main.Cleanup();
-                    return application.Run(main.W);
+                    using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,ShowId)) {
+                        var watch=ThreadPool.RegisterWaitForSingleObject(signal,(state,timedOut)=>{
+                            if(!application.Dispatcher.HasShutdownStarted)
+                                application.Dispatcher.BeginInvoke(new Action(main.RestoreWindow));
+                        },null,Timeout.Infinite,false);
+                        try {return application.Run(main.W);}
+                        finally {watch.Unregister(null);}
+                    }
                 } catch(Exception ex) {
                     MessageBox.Show("操作未完成。请检查本机权限或运行「恢复系统代理.cmd」。\n"+ex.Message,"VPN-switch",MessageBoxButton.OK,MessageBoxImage.Warning);
                     return 1;

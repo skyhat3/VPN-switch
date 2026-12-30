@@ -19,15 +19,9 @@ namespace SwitchDesk {
             try {
                 ReadPort(); Draft.Validate();
                 var cfg=Draft.Copy();
-                ProxyState prior=null;
-                if(start && cfg.SystemMode && !test) {
-                    if(CatalogData.Tun || CatalogData.Guard) {
-                        if(!Ask("Clash Verge 配置中启用了 TUN 或系统代理守护，可能重复代理或抢回设置。建议先关闭并重读订阅。仍要继续吗？"))return;
-                    }
-                    prior=os.Read();
-                    if(!Ask("将 Windows 当前用户代理从「"+prior.Describe()+"」切换到 "+Host(cfg)+"。\n\n未匹配流量："+cfg.Name(Policy.Fallback(cfg))+
-                        "。停止或退出后将尝试恢复原设置。只影响遵循该代理的程序，不开启 TUN。\n\n确认启动？"))return;
-                }
+                // Compare the proxy at click time with the state immediately before takeover.
+                var prior=start && cfg.SystemMode?os.Read():null;
+                bool mayConflict=start && cfg.SystemMode && (CatalogData.Tun || CatalogData.Guard);
                 Lock(true);Note("正在检查节点和分流规则…",false);
                 if(start || wasRunning) {
                     var service=engine;
@@ -60,8 +54,10 @@ namespace SwitchDesk {
                 if(wasRunning && cfg.SystemMode && lease.Waiting) {
                     Note("本地线路已应用，系统代理仍在让位。关闭其他客户端的系统代理后自动接管。",false);return;
                 }
-                Note(start?"分流已启动。若程序未切换，请重建连接或检查软件自身的代理设置。":
+                if(mayConflict)Note("分流已启动。Clash Verge 配置启用了 TUN 或代理守护，可能重复代理或抢回设置。",true);
+                else Note(start?(cfg.SystemMode?"分流已启动，Windows 系统代理已指向 "+Host(cfg)+"。":"本地分流已启动，Windows 系统代理未改动。"):
                     wasRunning?"已应用，旧连接已断开。新连接将按当前规则分流。":"设置已保存在本机，尚未接管网络。",false);
+                if(start && !wasRunning && windowOptions.HideOnStart && CanHide)BackgroundWindow(true);
             } catch(Exception ex) {
                 if(replacing) {
                     bool restored=Stop(false);
@@ -118,13 +114,14 @@ namespace SwitchDesk {
             finally{sampling=false;}
         }
         internal void Cleanup() {
-            if(tray!=null)try{tray.Visible=false;tray.Dispose();}catch {}
+            closing=true;timer.Stop();RemoveTray();
             if(engine!=null){
                 try{if(active!=null && active.SystemMode)lease.Restore(null);}catch {}
                 engine.Dispose();
             }
         }
         void Show() {
+            if(closing)return;
             W.Show();if(W.WindowState==WindowState.Minimized)W.WindowState=WindowState.Normal;W.Activate();
             if(tab==1)UpdateBoard();
         }
@@ -161,10 +158,11 @@ namespace SwitchDesk {
                 menu.Items.Add("管理线路",null,(s,e)=>{Show();SelectTab(4);});
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 var stop=menu.Items.Add("停止分流",null,(s,e)=>{if(!busy && !picking && !Stop(false))Show();});
-                menu.Opening+=(s,e)=>{e.Cancel=picking;stop.Enabled=Running && !busy;routes.Enabled=Draft!=null && Draft.Sources.Count>0 && !busy;};
-                menu.Items.Add("退出并恢复",null,(s,e)=>{Show();W.Close();});
+                menu.Opening+=(s,e)=>{e.Cancel=picking || preferencesOpen || closing;stop.Enabled=Running && !busy;routes.Enabled=Draft!=null && Draft.Sources.Count>0 && !busy;};
+                menu.Items.Add("设置",null,(s,e)=>{Show();Safe(OpenPreferences);});
+                menu.Items.Add("退出并恢复",null,(s,e)=>RequestExit());
                 tray.ContextMenuStrip=menu;tray.Visible=true;
-            }catch {B("Tray").IsEnabled=false;}
+            }catch {RemoveTray();B("Tray").IsEnabled=false;}
         }
     }
 }

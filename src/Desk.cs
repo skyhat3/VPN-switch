@@ -87,7 +87,8 @@ namespace SwitchDesk {
             B("Add").Click+=(s,e)=>AddText();
             B("Simulate").Click+=(s,e)=>Simulate();
             B("Help").Click+=(s,e)=>Safe(Help);
-            B("Tray").Click+=(s,e)=>{if(tray!=null)W.Hide();};
+            B("Tray").Click+=(s,e)=>BackgroundWindow(true);
+            B("Preferences").Click+=(s,e)=>Safe(OpenPreferences);
             B("Reload").Click+=async(s,e)=>await ReadCatalog(false);
             foreach(var k in new[]{"TryApp","TrySite"}) {
                 T(k).KeyDown+=(s,e)=>{if(e.Key==Key.Enter)Simulate();};
@@ -100,19 +101,16 @@ namespace SwitchDesk {
             W.PreviewDrop+=(s,e)=>{e.Handled=true;if(!busy)Safe(()=>HandleDrop(e.Data));};
             W.PreviewKeyDown+=async(s,e)=>{
                 if(busy)return;
+                if(e.Key==Key.Q && Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;RequestExit();return;}
                 if(e.Key==Key.S && Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;await SaveOrStart(false);}
                 else if(e.Key==Key.F5){e.Handled=true;await ReadCatalog(false);}
             };
             SetupBoard();
+            LoadWindowOptions();
             if(!test) {
-                W.Loaded+=async(s,e)=>{PrepareTray();await ReadCatalog(true);};
-                W.Closing+=(s,e)=>{
-                    if(closing)return;
-                    if(busy || picking){e.Cancel=true;Note("请先完成当前操作再退出。",true);return;}
-                    if(dirty && !Ask("还有未保存的改动，确定放弃并退出？")){e.Cancel=true;return;}
-                    if(!Stop(true)){e.Cancel=true;return;}
-                    timer.Stop();closing=true;if(tray!=null){tray.Visible=false;tray.Dispose();}
-                };
+                bool initialized=false;
+                W.Loaded+=async(s,e)=>{if(initialized)return;initialized=true;PrepareTray();await ReadCatalog(true);};
+                HookWindowActions();
                 timer.Tick+=async(s,e)=>await Tick();
             }
         }

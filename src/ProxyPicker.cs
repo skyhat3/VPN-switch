@@ -57,7 +57,7 @@ namespace SwitchDesk {
             var title=Label("选择代理",21,Ink);title.FontWeight=FontWeights.SemiBold;
             Put(head,title,0);
             var counter=Label("",13,Muted);Put(head,counter,1);top.Children.Add(head);
-            var info=Label(Running?"本地入口 "+Host(active)+"   ·   当前默认："+activeRoute:"尚未启动   ·   "+(Draft.SystemMode?"启动时将确认接管 Windows 系统代理":"仅使用本地端口，不接管 Windows"),13,Muted);
+            var info=Label(Running?"本地入口 "+Host(active)+"   ·   当前默认："+activeRoute:"尚未启动   ·   "+(Draft.SystemMode?"启动时将接管 Windows 系统代理":"仅使用本地端口，不接管 Windows"),13,Muted);
             info.ToolTip=info.Text;info.Margin=new Thickness(0,6,0,12);top.Children.Add(info);
             var search=new TextBox{Name="ProxyFind",Tag="搜索线路、预设或节点，例如：日本 S",Margin=new Thickness(0,0,0,10)};
             top.Children.Add(search);
