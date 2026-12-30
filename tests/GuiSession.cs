@@ -95,21 +95,24 @@ namespace SwitchDesk {
                    "traffic board rule removal hot-reloads without extra proxy write");
                 Click(desk.B("Power"));
                 Ok(!desk.TestRunning && fake.Current.Same(before) && fake.Writes==2,"WPF stop restores test state");
-                desk.UI<ComboBox>("Scope").SelectedIndex=1;
-                desk.UI<TextBox>("Port").Text=GetPort().ToString();
+                Action<int,int> setNet=(scope,port)=>WithModal(()=>Click(desk.B("Preferences")),"PreferencesDialog",d=>{
+                    Find<ComboBox>(d,"Scope").SelectedIndex=scope;
+                    Find<TextBox>(d,"Port").Text=port.ToString();
+                    Click(Find<Button>(d,"ApplyOptions"));
+                });
+                setNet(1,GetPort());
                 Click(desk.B("Power"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"local launch");
                 Ok(desk.TestRunning && !desk.TestActive.SystemMode && fake.Writes==2,"local-only start");
                 Click(desk.B("Power"));
                 Ok(!desk.TestRunning && fake.Writes==2,"local-only stop never writes proxy");
                 using(var occupied=new MockRoute("A")){
-                    desk.UI<TextBox>("Port").Text=occupied.Port.ToString();Click(desk.B("Power"));
+                    setNet(1,occupied.Port);Click(desk.B("Power"));
                     WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"collision check");
                     Ok(!desk.TestRunning && fake.Writes==2 && desk.UI<TextBlock>("Message").Text.Contains("占用"),"occupied port rejected without takeover");
                 }
                 var refresh=desk.LoadTest();WaitFor(()=>refresh.IsCompleted,"reread");
                 Ok(desk.CatalogData.List(c.Keys[1]).Length>0 && desk.Draft.Items[0].Value=="domain.invalid","manual reload keeps local rules");
-                desk.UI<ComboBox>("Scope").SelectedIndex=0;
-                desk.UI<TextBox>("Port").Text=GetPort().ToString();
+                setNet(0,GetPort());
                 Click(desk.B("Power"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"auto-resume launch");
                 int writes=fake.Writes;
                 Action followTick=()=>{var step=desk.TestFollow();WaitFor(()=>step.IsCompleted,"follow");};

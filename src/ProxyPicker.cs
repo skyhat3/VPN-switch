@@ -63,7 +63,9 @@ namespace SwitchDesk {
             top.Children.Add(search);
             var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);body.Children.Add(footer);
             var list=new ListBox{Name="ProxyList",ItemTemplate=(DataTemplate)W.Resources["ProxyRow"],ItemContainerStyle=Style("ProxyOption"),
-                HorizontalContentAlignment=HorizontalAlignment.Stretch,BorderBrush=Line,Background=Brush("#FFFFFF")};
+                HorizontalContentAlignment=HorizontalAlignment.Stretch};
+            list.SetResourceReference(Control.BackgroundProperty,"SurfaceCard");
+            list.SetResourceReference(Control.BorderBrushProperty,"SurfaceCardBorder");
             ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);
             body.Children.Add(list);
             var result=Label("",13,Muted);result.Name="ProxyFeedback";result.Margin=new Thickness(1,9,0,5);
@@ -86,7 +88,7 @@ namespace SwitchDesk {
             var hint=Label("每次检测请求 www.gstatic.com/generate_204。"+(dirty?"应用时也会保存其他未应用的更改。":"应用时保存选择，沿用分流规则。"),12,Muted);
             footer.Children.Add(hint);
             var actions=Cols(0,-1,-1,-1);actions.Margin=new Thickness(0,12,0,0);footer.Children.Add(actions);
-            var cancel=Button("取消","Ghost");cancel.IsCancel=true;Put(actions,cancel,1);
+            var cancel=Button("取消",null);cancel.IsCancel=true;Put(actions,cancel,1);
             var check=Button("只检测",null);check.Name="ProxyCheck";check.Margin=new Thickness(8,0,10,0);Put(actions,check,2);
             var apply=Button(Running?"检测并应用":"检测并启动","Primary");apply.Name="ProxyApply";Put(actions,apply,3);
             bool testing=false;

@@ -45,38 +45,40 @@ namespace SwitchDesk {
                 empty.Margin=new Thickness(16,45,20,0);empty.HorizontalAlignment=HorizontalAlignment.Center;panel.Children.Add(empty);return;
             }
             foreach(var rule in Draft.Items) {
-                var row=Cols(63,84,0,174,71);
-                var border=new Border{Child=row,Height=48,Margin=new Thickness(0,0,5,0),Padding=new Thickness(13,0,0,0),
+                var row=Cols(58,74,0,162,64);
+                var border=new Border{Child=row,Height=46,Margin=new Thickness(0,0,4,0),Padding=new Thickness(12,0,0,0),
                     BorderThickness=new Thickness(0,0,0,1),BorderBrush=Line};
                 var toggle=new CheckBox{Style=Style("Switch"),HorizontalAlignment=HorizontalAlignment.Left,
                     IsChecked=rule.On,ToolTip="启用 / 暂停这条规则"};
                 Put(row,toggle,0);
                 var badge=new Border{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,
-                    CornerRadius=new CornerRadius(5),Padding=new Thickness(8,3,8,3),Background=Brush(rule.Kind=="app"?"#E8EDFF":rule.Kind=="web"?"#E0F3F6":"#EDF2F6")};
-                badge.Child=Label(rule.Kind=="app"?"程序":rule.Kind=="web"?"网站":"预设",12,Brush(rule.Kind=="app"?"#4257A1":rule.Kind=="web"?"#1A667A":"#4D6372"));
+                    CornerRadius=new CornerRadius(5.5),Padding=new Thickness(7,2.5,7,2.5),
+                    Background=Res(rule.Kind=="app"?"IndigoSoft":rule.Kind=="web"?"SuccessSoft":"SurfaceInset")};
+                badge.Child=Label(rule.Kind=="app"?"程序":rule.Kind=="web"?"网站":"预设",11,
+                    Res(rule.Kind=="app"?"IndigoText":rule.Kind=="web"?"SuccessText":"LabelSecondary"));
                 Put(row,badge,1);
-                var obj=Cols(-1,0);obj.Margin=new Thickness(0,0,9,0);
+                var obj=Cols(-1,0);obj.Margin=new Thickness(0,0,8,0);
                 if(rule.Kind=="set") {
                     var set=Presets.By(rule.Value);
                     var button=Button(set.Name,"Ghost");button.FontSize=13;button.Foreground=Ink;button.Padding=new Thickness(0,0,4,0);button.Height=28;
                     button.ToolTip=set.Description;button.Click+=(s,e)=>ShowPreset(set);Put(obj,button,0);
-                    var sub=Label(set.Summary,12,Muted);sub.Margin=new Thickness(9,0,0,0);Put(obj,sub,1);
+                    var sub=Label(set.Summary,11.5,Muted);sub.Margin=new Thickness(7,0,0,0);Put(obj,sub,1);
                 } else {
-                    var label=Label(rule.Label,14,Ink);label.ToolTip=rule.Label;Put(obj,label,1);
+                    var label=Label(rule.Label,13,Ink);label.ToolTip=rule.Label;Put(obj,label,1);
                 }
                 Put(row,obj,2);
-                var target=new ComboBox{Height=31,ItemsSource=Draft.Targets.Select(LineLabel).ToArray(),
-                    SelectedIndex=Array.IndexOf(Draft.Targets,rule.To),Margin=new Thickness(0,0,15,0)};
+                var target=new ComboBox{Height=29,ItemsSource=Draft.Targets.Select(LineLabel).ToArray(),
+                    SelectedIndex=Array.IndexOf(Draft.Targets,rule.To),Margin=new Thickness(0,0,10,0)};
                 Action style=()=>{
-                    target.Foreground=rule.To=="D"?Teal:rule.To=="X"?Red:Brush("#405BAD");
-                    target.Background=Brush(rule.To=="D"?"#F0FAF7":rule.To=="X"?"#FFF0EB":"#F0F3FE");
-                    target.BorderBrush=Brush(rule.To=="D"?"#D5EDE6":rule.To=="X"?"#F2D3C9":"#D9E2FA");
+                    target.Foreground=rule.To=="D"?Green:rule.To=="X"?Red:Teal;
+                    target.Background=Res("SurfaceControl");
+                    target.BorderBrush=rule.To=="D"?Res("SuccessBorder"):rule.To=="X"?Res("DangerBorder"):Res("ControlBorder");
                     obj.Opacity=target.Opacity=badge.Opacity=rule.On?1:.45;
                 };
                 style();toggle.Click+=(s,e)=>{rule.On=toggle.IsChecked==true;style();Changed();};
                 target.SelectionChanged+=(s,e)=>{if(target.SelectedIndex<0)return;rule.To=Draft.Targets[target.SelectedIndex];rule.On=true;toggle.IsChecked=true;style();Changed();};
                 Put(row,target,3);
-                var remove=Button("移除","Ghost");remove.Height=29;remove.FontSize=12;remove.Margin=new Thickness(4,0,4,0);remove.Foreground=Muted;
+                var remove=Button("移除","Ghost");remove.Height=28;remove.FontSize=12;remove.Margin=new Thickness(2,0,2,0);remove.Foreground=Muted;
                 remove.Click+=(s,e)=>{Draft.Items.Remove(rule);RenderRules();Changed();};
                 Put(row,remove,4);panel.Children.Add(border);
             }
@@ -91,22 +93,22 @@ namespace SwitchDesk {
                 title.Click+=(s,e)=>ShowPreset(p);
                 var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};stack.Children.Add(title);
                 stack.Children.Add(Label(p.Summary,12,Muted));Put(row,stack,0);
-                var btn=Button(picked==null?"＋ 直连":picked.On?"已添加":"启用",picked==null?"Primary":null);btn.Height=32;
+                var btn=Button(picked==null?"＋ 直连":picked.On?"已添加":"启用",picked==null?"Tinted":null);btn.Height=29;
                 btn.IsEnabled=picked==null || !picked.On;
                 btn.Click+=(s,e)=>{
                     if(picked==null)Draft.Items.Insert(0,new Item("set",p.Id,"D"));else picked.On=true;
                     Changed();RenderPresets();RenderRules();
                 };
                 Put(row,btn,1);
-                host.Children.Add(new Border{CornerRadius=new CornerRadius(8),BorderBrush=Line,BorderThickness=new Thickness(1),
-                    Padding=new Thickness(14,7,13,9),Margin=new Thickness(5),Child=row});
+                host.Children.Add(new Border{Background=Res("SurfaceInset"),CornerRadius=new CornerRadius(10),BorderBrush=Res("SurfaceCardBorder"),BorderThickness=new Thickness(1),
+                    Padding=new Thickness(14,8,12,9),Margin=new Thickness(5),Child=row});
             }
         }
         void Simulate() {
             try {
                 var hit=Policy.Preview(Draft,T("TryApp").Text,T("TrySite").Text);
                 string route=hit==null?Policy.Fallback(Draft):hit.To;
-                L("Result").Text=Draft.Name(route);L("Result").Foreground=route=="X"?Red:Teal;
+                L("Result").Text=Draft.Name(route);L("Result").Foreground=route=="X"?Red:route=="D"?Green:Teal;
                 L("Reason").Text=hit==null?"没有匹配到已启用的规则，使用默认策略。":
                     "命中"+(hit.Kind=="app"?"程序":"网站")+"："+hit.Value+(hit.Source.Kind=="set"?"\n来自预设「"+hit.Source.Label+"」":"");
                 if(Draft.Keys.Contains(route)) {
@@ -121,17 +123,25 @@ namespace SwitchDesk {
         readonly TextBlock[] shares=new TextBlock[4];
         void SetupBoard() {
             string[] labels={"本次总流量","代理合计","直连","未归属"};
-            string[] colors={"#00786D","#564CBA","#315E88","#576C7E"};
-            string[] tints={"#E3F6F1","#F0EFFF","#E7F1FC","#EEF3F7"};
+            string[] dotKeys={"Accent","IndigoText","SuccessDot","IconMutedBrush"};
+            string[] valKeys={"LabelPrimary","LabelPrimary","SuccessText","LabelSecondary"};
             for(int i=0;i<4;i++) {
                 var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-                var color=Brush(colors[i]);
                 var head=Cols(0,-1);
-                Put(head,Label(labels[i],12,color),0);
-                shares[i]=Label("",12,color);Put(head,shares[i],1);stack.Children.Add(head);
-                values[i]=Label("0 B",18,color);values[i].FontFamily=new FontFamily("Segoe UI");values[i].FontWeight=FontWeights.SemiBold;
+                var titleRow=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+                var dot=new System.Windows.Shapes.Ellipse{Width=6,Height=6,Margin=new Thickness(0,0,5.5,0),VerticalAlignment=VerticalAlignment.Center};
+                dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,dotKeys[i]);
+                var lbl=DynLabel(labels[i],11,"LabelSecondary");
+                titleRow.Children.Add(dot);titleRow.Children.Add(lbl);
+                Put(head,titleRow,0);
+                shares[i]=DynLabel("",11,"LabelTertiary");Put(head,shares[i],1);stack.Children.Add(head);
+                values[i]=DynLabel("0 B",16.5,valKeys[i]);
+                values[i].FontWeight=FontWeights.SemiBold;
                 values[i].Margin=new Thickness(0,2,0,0);stack.Children.Add(values[i]);
-                UI<UniformGrid>("Totals").Children.Add(new Border{Background=Brush(tints[i]),Margin=new Thickness(5,0,5,0),Padding=new Thickness(13,0,10,0),CornerRadius=new CornerRadius(8),Child=stack});
+                var card=new Border{Margin=new Thickness(4,0,4,0),Padding=new Thickness(12,0,10,0),CornerRadius=new CornerRadius(9),BorderThickness=new Thickness(1),Child=stack};
+                card.SetResourceReference(Border.BackgroundProperty,"SurfaceInset");
+                card.SetResourceReference(Border.BorderBrushProperty,"SurfaceCardBorder");
+                UI<UniformGrid>("Totals").Children.Add(card);
             }
             C("Outlet").SelectionChanged+=(s,e)=>{
                 if(syncFilter || C("Outlet").SelectedIndex<0)return;
@@ -172,9 +182,9 @@ namespace SwitchDesk {
         void StyleBoardTarget() {
             var box=C("BoardTarget");
             string to=CurrentBoardTarget;
-            box.Foreground=to=="D"?Teal:to=="X"?Red:Brush("#405BAD");
-            box.Background=Brush(to=="D"?"#F0FAF7":to=="X"?"#FFF0EB":"#F0F3FE");
-            box.BorderBrush=Brush(to=="D"?"#D5EDE6":to=="X"?"#F2D3C9":"#D9E2FA");
+            box.Foreground=to=="D"?Green:to=="X"?Red:Teal;
+            box.Background=Res("SurfaceControl");
+            box.BorderBrush=to=="D"?Res("SuccessBorder"):to=="X"?Res("DangerBorder"):Res("ControlBorder");
         }
         void OpenTrafficMenu(DataGrid grid,ContextMenuEventArgs e) {
             var flow=grid.SelectedItem as Flow;
@@ -217,9 +227,15 @@ namespace SwitchDesk {
             string targetName=Draft==null?"直连":Draft.Name(CurrentBoardTarget);
             B("DirectApp").ToolTip=canApp?"将程序 "+flow.App+" 改走「"+targetName+"」":"请先选中有效的程序连接";
             B("DirectWeb").ToolTip=canWeb?"将网站 "+host+"（含子域名）改走「"+targetName+"」":"请开启「按网站展开」并选中域名连接";
+            var bar=UI<Border>("RuleActionBar");
+            if(bar!=null) {
+                bar.BorderBrush=flow!=null?Res("AccentBorder"):Res("SurfaceCardBorder");
+                bar.Background=flow!=null?Res("AccentSoft"):Res("SurfaceInset");
+            }
             var hint=L("FlowRuleHint");
+            hint.Foreground=flow!=null?Ink:Muted;
             if(flow==null) {
-                hint.Text="选中下方连接后，可一键修改程序或网站的分流出口（支持右键快捷切换）";
+                hint.Text="选中连接后可一键修改出口，也支持右键菜单";
                 hint.ToolTip=hint.Text;return;
             }
             string obj=canApp && canWeb?flow.App+" · "+host:canApp?flow.App:canWeb?host:flow.Host;
@@ -257,7 +273,7 @@ namespace SwitchDesk {
                 await SaveOrStart(false);
                 if(!dirty)Note("已将"+objLabel+"改走「"+routeLabel+"」并立即生效，旧连接已断开。"+(app?"（网站与阻止规则仍优先）":""),false);
             } else {
-                Note("已将"+objLabel+"改为「"+routeLabel+"」。"+(app?"网站与阻止规则仍优先。":"含其子域名。")+(Running?"当前有其他未保存改动，请点击「保存并应用」。":"请保存设置或启动分流。"),false);
+                Note("已将 "+objLabel+" 改为「"+routeLabel+"」。"+(app?"网站与阻止规则仍优先。":"含其子域名。")+(Running?"当前有其他未保存改动，请点击「保存并应用」。":"请保存设置或启动分流。"),false);
             }
         }
         async Task RemoveBoardRule(string kind,string value) {
@@ -319,8 +335,7 @@ namespace SwitchDesk {
             }
             L("TrafficEmpty").Visibility=rows.Length>0?Visibility.Collapsed:Visibility.Visible;
             L("TrafficEmpty").Text=!Running && meter.Total==0?"启动后，这里会显示经过 VPN-switch 的连接。":"暂时没有符合条件的连接";
-            L("TrafficNote").Text="合计 "+Meter.Size(meter.Total)+"    ·    代理 "+Meter.Size(meter.Proxied)+"    ·    活跃 "+meter.Active+
-                "    |    仅统计本入口；短连接可能未归属，不含套餐倍率。明细只留在内存。";
+            L("TrafficNote").Text="活跃 "+meter.Active+" 条连接   ·   仅统计经由本机入口的会话流量，不含服务商倍率（明细仅留内存）";
         }
     }
 }

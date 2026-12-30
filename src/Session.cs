@@ -115,6 +115,7 @@ namespace SwitchDesk {
         }
         internal void Cleanup() {
             closing=true;timer.Stop();RemoveTray();
+            if(!test)Microsoft.Win32.SystemEvents.UserPreferenceChanged-=OnUserPreferenceChanged;
             if(engine!=null){
                 try{if(active!=null && active.SystemMode)lease.Restore(null);}catch {}
                 engine.Dispose();
@@ -132,7 +133,9 @@ namespace SwitchDesk {
                     tray.Icon=stream==null?Drawing.SystemIcons.Application:new Drawing.Icon(stream,32,32);
                 }
                 tray.DoubleClick+=(s,e)=>Show();
-                var menu=new Forms.ContextMenuStrip();
+                var menu=new Forms.ContextMenuStrip{ShowImageMargin=true,Renderer=new AppleMenuRenderer(),
+                    Font=new Drawing.Font("Microsoft YaHei UI",13f,Drawing.FontStyle.Regular,Drawing.GraphicsUnit.Pixel),
+                    Padding=new Forms.Padding(2,4,2,4)};
                 menu.Items.Add("打开 VPN-switch",null,(s,e)=>Show());
                 menu.Items.Add("流量看板",null,(s,e)=>{Show();SelectTab(1);});
                 menu.Items.Add(new Forms.ToolStripSeparator());
@@ -162,7 +165,7 @@ namespace SwitchDesk {
                 menu.Items.Add("设置",null,(s,e)=>{Show();Safe(OpenPreferences);});
                 menu.Items.Add("退出并恢复",null,(s,e)=>RequestExit());
                 tray.ContextMenuStrip=menu;tray.Visible=true;
-            }catch {RemoveTray();B("Tray").IsEnabled=false;}
+            }catch {RemoveTray();}
         }
     }
 }

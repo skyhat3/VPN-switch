@@ -9,15 +9,14 @@ using System.Threading.Tasks;
 namespace SwitchDesk {
     internal partial class Desk {
         static void Caption(Panel panel,string text) {
-            var label=Label(text,13,Ink);label.Margin=new Thickness(0,12,0,6);label.FontWeight=FontWeights.SemiBold;panel.Children.Add(label);
+            var label=DynLabel(text,12.5,"LabelPrimary");label.Margin=new Thickness(0,12,0,5);label.FontWeight=FontWeights.SemiBold;panel.Children.Add(label);
         }
         static TextBlock Hint(Panel panel,string text) {
-            var l=Label(text,12,Muted);l.LineHeight=21;l.TextWrapping=TextWrapping.Wrap;l.Margin=new Thickness(0,8,0,0);
+            var l=DynLabel(text,11.5,"LabelSecondary");l.LineHeight=19;l.TextWrapping=TextWrapping.Wrap;l.Margin=new Thickness(0,6,0,0);
             panel.Children.Add(l);return l;
         }
         static PasswordBox SecretBox() {
-            return new PasswordBox{Height=36,Padding=new Thickness(9,0,9,0),BorderThickness=new Thickness(1),BorderBrush=Brush("#CDDCE5"),
-                Background=Brushes.White,FontSize=14,VerticalContentAlignment=VerticalAlignment.Center,MaxLength=12000};
+            return new PasswordBox{Height=32,MaxLength=12000};
         }
         void SourceDialog(Source original,string dropped=null) {
             var d=Dialog(original==null?"添加线路 · VPN-switch":"编辑线路 · VPN-switch",600,595);
@@ -28,7 +27,7 @@ namespace SwitchDesk {
             var err=Hint(bottom,"");err.Foreground=Red;
             var actionsBar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,11,0,0)};
             bottom.Children.Add(actionsBar);
-            var cancel=Button("取消","Ghost");cancel.Width=87;cancel.IsCancel=true;
+            var cancel=Button("取消",null);cancel.Width=87;cancel.IsCancel=true;
             var save=Button("添加","Primary");save.MinWidth=115;save.Margin=new Thickness(9,0,0,0);
             actionsBar.Children.Add(cancel);actionsBar.Children.Add(save);
             bool auto=original!=null && original.Auto;
@@ -68,7 +67,7 @@ namespace SwitchDesk {
             var login=Cols(0,0);var user=new TextBox{Tag="用户名",Margin=new Thickness(0,0,6,0)};
             var password=SecretBox();password.Margin=new Thickness(6,0,0,0);password.ToolTip="密码";
             var passGrid=new Grid();passGrid.Children.Add(password);
-            var passHint=Label("密码",13,Brush("#778D9D"));passHint.IsHitTestVisible=false;passHint.Margin=new Thickness(16,0,0,0);
+            var passHint=DynLabel("密码",12.5,"LabelTertiary");passHint.IsHitTestVisible=false;passHint.Margin=new Thickness(16,0,0,0);
             passGrid.Children.Add(passHint);
             password.PasswordChanged+=(s,e)=>passHint.Visibility=password.Password.Length==0?Visibility.Visible:Visibility.Collapsed;
             Put(login,user,0);Put(login,passGrid,1);local.Children.Add(login);
@@ -174,7 +173,7 @@ namespace SwitchDesk {
             var err=Hint(bottom,"");err.Foreground=Red;
             var actionsBar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,11,0,0)};
             bottom.Children.Add(actionsBar);
-            var cancel=Button("取消","Ghost");cancel.Width=87;cancel.IsCancel=true;
+            var cancel=Button("取消",null);cancel.Width=87;cancel.IsCancel=true;
             var save=Button(editing==null?"添加预设":"保存修改","Primary");save.Name="PresetSubmit";save.MinWidth=115;save.Margin=new Thickness(9,0,0,0);
             actionsBar.Children.Add(cancel);actionsBar.Children.Add(save);
             Caption(stack,"所属来源");

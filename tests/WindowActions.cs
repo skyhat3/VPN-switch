@@ -28,18 +28,25 @@ namespace SwitchDesk {
             w.Left=-5000;w.Top=-5000;
             try {
                 w.Show();Pump();
-                Ok(desk.OptionsForTest.CloseAction==0 && desk.OptionsForTest.ConfirmExit && !desk.OptionsForTest.HideOnStart,
-                    "default close to tray, normal foreground launch, confirm before quitting active route");
+                Ok(desk.OptionsForTest.CloseAction==0 && desk.OptionsForTest.ConfirmExit && !desk.OptionsForTest.HideOnStart && desk.OptionsForTest.Theme=="system",
+                    "default close to tray, normal foreground launch, confirm before quitting active route, system theme");
+                desk.ApplyTheme("light");
                 Action<Action<Window>> options=act=>WithModal(()=>Click(desk.B("Preferences")),"PreferencesDialog",act);
                 options(d=>{
-                    DrawWindow(d,"window-options",508,547);
+                    DrawWindow(d,"window-options",532,680);
+                    Ok(Find<ComboBox>(d,"Scope").IsEnabled && Find<TextBox>(d,"Port").IsEnabled && Find<Button>(d,"PickCore").IsEnabled,
+                        "network and core options editable when stopped");
                     Find<CheckBox>(d,"LoginOption").IsChecked=true;
                     Find<ComboBox>(d,"CloseChoice").SelectedIndex=2;
+                    Click(Find<Button>(d,"ThemeDark"));
+                    Ok(Theme.IsDark,"theme switch live-previews dark mode");
+                    DrawWindow(d,"window-options-dark",532,680);
                     Click(Find<Button>(d,"DiscardOptions"));
                 });
+                Ok(!Theme.IsDark,"discard reverts previewed theme");
                 var login=new LoginShortcut(Path.Combine(store.Root,"startup-test"),System.Reflection.Assembly.GetExecutingAssembly().Location);
-                Ok(desk.OptionsForTest.CloseAction==0 && !File.Exists(store.FileName("window")) &&
-                    login.Target()==null,"cancel leaves preferences and login unchanged");
+                Ok(desk.OptionsForTest.CloseAction==0 && desk.OptionsForTest.Theme=="system" && !File.Exists(store.FileName("window")) &&
+                    login.Target()==null,"cancel leaves preferences, theme and login unchanged");
                 bool guard=catalog.Guard;
                 catalog.Guard=true;
                 Click(desk.B("Power"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"preferences test running");
@@ -69,7 +76,9 @@ namespace SwitchDesk {
                 var previous=new LoginShortcut(Path.Combine(store.Root,"startup-test"),oldPath);
                 previous.Set(true);
                 options(d=>{
-                    DrawWindow(d,"settings-upgrade",508,547);
+                    DrawWindow(d,"settings-upgrade",532,656);
+                    Ok(!Find<ComboBox>(d,"Scope").IsEnabled && !Find<TextBox>(d,"Port").IsEnabled && !Find<Button>(d,"PickCore").IsEnabled,
+                        "network and core options locked while running");
                     Click(Find<Button>(d,"UseCurrent"));
                     Click(Find<Button>(d,"DiscardOptions"));
                 });
@@ -86,13 +95,14 @@ namespace SwitchDesk {
                     Find<ComboBox>(d,"CloseChoice").SelectedIndex=1;
                     Find<CheckBox>(d,"MinToTray").IsChecked=true;
                     Find<CheckBox>(d,"HideOnStart").IsChecked=true;
+                    Click(Find<Button>(d,"ThemeDark"));
                     Click(Find<Button>(d,"ApplyOptions"));
                 });
                 var again=new Desk(store,fake,true);
                 var saved=again.OptionsForTest;again.W.Close();
-                Ok(saved.CloseAction==1 && saved.MinToTray && saved.HideOnStart && saved.ConfirmExit &&
+                Ok(saved.CloseAction==1 && saved.MinToTray && saved.HideOnStart && saved.ConfirmExit && saved.Theme=="dark" &&
                     System.Linq.Enumerable.SequenceEqual(prior,File.ReadAllBytes(store.FileName("universal"))) &&
-                    desk.TestActive==active && fake.Writes==1,"window settings persist separately, no routing reload");
+                    desk.TestActive==active && fake.Writes==1,"window and theme settings persist separately, no routing reload");
                 w.Close();Pump();
                 Ok(w.IsVisible && w.WindowState==WindowState.Minimized && !closed,"close-to-taskbar independent of minimize preference");
                 desk.RestoreWindow();Pump();w.WindowState=WindowState.Minimized;Pump();

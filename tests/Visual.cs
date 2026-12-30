@@ -36,8 +36,9 @@ namespace SwitchDesk {
             var os=new WindowsProxy();
             var desk=new Desk(new LocalStore(Path.Combine(root,"visual")),os,true);
             desk.Populate(cfg,cat);
+            desk.ApplyTheme("light");
             desk.meter.Bind(cfg);desk.SelectTab(4);
-            desk.UI<TextBlock>("Message").Text="已读取 3 条线路。切换主线路请用上方列表，订阅链接仅手动更新。";
+            desk.UI<TextBlock>("Message").Text="已读取 "+cfg.Sources.Count+" 条线路。切换主线路请用上方列表，订阅链接仅手动更新。";
             Draw(desk,"home",1076,890);
             Draw(desk,"small",940,628);desk.SelectTab(0);Draw(desk,"rules");
             Ok(desk.UI<StackPanel>("Rows").Children.Count==8,"8 default direct presets rendered");
@@ -66,6 +67,15 @@ namespace SwitchDesk {
             Ok(desk.B("DirectApp").IsEnabled && desk.B("DirectWeb").IsEnabled,"board direct actions enabled");
             Click(desk.B("DirectWeb"));
             Ok(desk.Draft.Items.First().Value=="docs.example.invalid" && desk.Draft.Items.First().To=="D","board to domain exception");
+            // Dark Mode visual captures
+            desk.ApplyTheme("dark");
+            desk.SelectTab(1);desk.UpdateBoard();
+            Draw(desk,"synthetic-dark");
+            desk.SelectTab(4);
+            Draw(desk,"home-dark",1076,890);
+            desk.SelectTab(0);
+            Draw(desk,"rules-dark");
+            desk.ApplyTheme("light");
             desk.W.Close();
         }
     }

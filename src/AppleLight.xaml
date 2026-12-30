@@ -1,0 +1,85 @@
+<!-- Apple HIG macOS Sequoia inspired Light semantic theme tokens (referencing open-source WPF-NT iOS/macOS palettes) -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Canvas & Chrome -->
+  <SolidColorBrush x:Key="WindowBg" Color="#F5F5F7"/>
+  <SolidColorBrush x:Key="SidebarBg" Color="#ECECEF"/>
+  <SolidColorBrush x:Key="SidebarBorder" Color="#16000000"/>
+  <SolidColorBrush x:Key="SidebarHover" Color="#0D000000"/>
+  <SolidColorBrush x:Key="SidebarActiveBg" Color="#18007AFF"/>
+  <SolidColorBrush x:Key="SidebarActiveBorder" Color="#22007AFF"/>
+
+  <!-- Surfaces & Inputs -->
+  <SolidColorBrush x:Key="SurfaceCard" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="SurfaceCardBorder" Color="#18000000"/>
+  <SolidColorBrush x:Key="SurfaceInset" Color="#F2F2F7"/>
+  <SolidColorBrush x:Key="SurfaceHover" Color="#0D000000"/>
+  <SolidColorBrush x:Key="SurfacePress" Color="#18000000"/>
+  <SolidColorBrush x:Key="SurfaceControl" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="ControlBorder" Color="#22000000"/>
+  <SolidColorBrush x:Key="ControlHoverBorder" Color="#48007AFF"/>
+  <SolidColorBrush x:Key="Separator" Color="#14000000"/>
+  <SolidColorBrush x:Key="RowAltHover" Color="#07000000"/>
+  <DropShadowEffect x:Key="CardShadow" Color="#000000" BlurRadius="12" ShadowDepth="2" Direction="270" Opacity="0.045"/>
+  <DropShadowEffect x:Key="SegmentShadow" Color="#000000" BlurRadius="6" ShadowDepth="1" Direction="270" Opacity="0.12"/>
+  <DropShadowEffect x:Key="MenuShadow" Color="#000000" BlurRadius="18" ShadowDepth="5" Direction="270" Opacity="0.20"/>
+
+  <!-- Labels & Icons -->
+  <SolidColorBrush x:Key="LabelPrimary" Color="#1D1D1F"/>
+  <SolidColorBrush x:Key="LabelSecondary" Color="#6E6E73"/>
+  <SolidColorBrush x:Key="LabelTertiary" Color="#8E8E93"/>
+  <SolidColorBrush x:Key="IconBrush" Color="#515155"/>
+  <SolidColorBrush x:Key="IconMutedBrush" Color="#86868B"/>
+
+  <!-- Brand & Semantic Accents -->
+  <SolidColorBrush x:Key="Accent" Color="#007AFF"/>
+  <SolidColorBrush x:Key="AccentText" Color="#0066D6"/>
+  <SolidColorBrush x:Key="AccentSoft" Color="#16007AFF"/>
+  <SolidColorBrush x:Key="AccentBorder" Color="#36007AFF"/>
+  <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#1F8BFF" Offset="0"/>
+    <GradientStop Color="#007AFF" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BrandGrad" StartPoint="0.1,0" EndPoint="0.9,1">
+    <GradientStop Color="#2D9BFF" Offset="0"/>
+    <GradientStop Color="#007AFF" Offset="0.55"/>
+    <GradientStop Color="#0060D1" Offset="1"/>
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="FocusRing" Color="#80007AFF"/>
+
+  <SolidColorBrush x:Key="SuccessText" Color="#1D8A4E"/>
+  <SolidColorBrush x:Key="SuccessDot" Color="#34C759"/>
+  <SolidColorBrush x:Key="SuccessSoft" Color="#1634C759"/>
+  <SolidColorBrush x:Key="SuccessBorder" Color="#3834C759"/>
+
+  <SolidColorBrush x:Key="WarningText" Color="#B25000"/>
+  <SolidColorBrush x:Key="WarningDot" Color="#FF9500"/>
+  <SolidColorBrush x:Key="WarningSoft" Color="#18FF9500"/>
+  <SolidColorBrush x:Key="WarningBorder" Color="#44FF9500"/>
+
+  <SolidColorBrush x:Key="DangerText" Color="#D70015"/>
+  <SolidColorBrush x:Key="DangerSoft" Color="#14FF3B30"/>
+  <SolidColorBrush x:Key="DangerBorder" Color="#38FF3B30"/>
+
+  <SolidColorBrush x:Key="IndigoText" Color="#4B49B8"/>
+  <SolidColorBrush x:Key="IndigoSoft" Color="#165856D6"/>
+
+  <!-- Controls & Menus -->
+  <SolidColorBrush x:Key="SwitchTrackOff" Color="#D1D1D6"/>
+  <SolidColorBrush x:Key="SwitchTrackOn" Color="#007AFF"/>
+  <SolidColorBrush x:Key="SegmentTrack" Color="#12000000"/>
+  <SolidColorBrush x:Key="SegmentThumb" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="SegmentThumbBorder" Color="#14000000"/>
+  <SolidColorBrush x:Key="CheckBoxBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="CheckBoxBorder" Color="#38000000"/>
+
+  <SolidColorBrush x:Key="MenuBg" Color="#FCFFFFFF"/>
+  <SolidColorBrush x:Key="MenuBorder" Color="#24000000"/>
+  <SolidColorBrush x:Key="MenuHoverBg" Color="#007AFF"/>
+  <SolidColorBrush x:Key="MenuHoverFg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="ScrollThumb" Color="#30000000"/>
+  <SolidColorBrush x:Key="ScrollThumbHover" Color="#52000000"/>
+  <SolidColorBrush x:Key="TrackBg" Color="#14000000"/>
+  <SolidColorBrush x:Key="ResultCardBg" Color="#F0F6FF"/>
+  <SolidColorBrush x:Key="ResultCardBorder" Color="#2E007AFF"/>
+</ResourceDictionary>

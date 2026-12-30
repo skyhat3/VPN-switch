@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -11,8 +12,9 @@ using System.Web.Script.Serialization;
 namespace SwitchDesk {
     internal static class Embedded {
         static readonly Lazy<Assembly> yaml=new Lazy<Assembly>(()=>{
-            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("YamlDotNet.dll"))
-            using(var temp=new MemoryStream()) { stream.CopyTo(temp);return Assembly.Load(temp.ToArray()); }
+            using(var raw=Assembly.GetExecutingAssembly().GetManifestResourceStream("YamlDotNet.dll.gz"))
+            using(var gz=new GZipStream(raw,CompressionMode.Decompress))
+            using(var temp=new MemoryStream()) { gz.CopyTo(temp);return Assembly.Load(temp.ToArray()); }
         });
         internal static void Init() {
             AppDomain.CurrentDomain.AssemblyResolve+=(o,e)=>new AssemblyName(e.Name).Name=="YamlDotNet"?yaml.Value:null;

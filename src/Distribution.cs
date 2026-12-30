@@ -24,19 +24,19 @@ namespace SwitchDesk {
                 long used=k=="?"?meter.Other:meter.Sum(k);
                 string title=k=="D"?"直连":k=="?"?"未归属":meter.Names.ContainsKey(k)?meter.Names[k]:Draft.Name(k);
                 var line=Cols(195,0,97,65);
-                var btn=Button(title,"Ghost");btn.Foreground=k=="?" || k=="D"?Muted:Teal;btn.ToolTip=title;
-                btn.Content=Label(title,13,btn.Foreground);btn.HorizontalContentAlignment=HorizontalAlignment.Left;btn.Padding=new Thickness(5,0,6,0);
+                var btn=Button(title,"Ghost");btn.Foreground=k=="?" || k=="D"?(k=="D"?Green:Muted):Teal;btn.ToolTip=title;
+                btn.Content=Label(title,12.5,btn.Foreground);btn.HorizontalContentAlignment=HorizontalAlignment.Left;btn.Padding=new Thickness(6,0,6,0);
                 btn.IsEnabled=k!="?";
                 btn.Click+=(s,e)=>{filterKey=k;T("Search").Clear();K("Live").IsChecked=false;K("Proxied").IsChecked=false;UpdateBoard();d.Close();};
                 Put(line,btn,0);
                 var bars=new Grid();
                 bars.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(Math.Min(used,total),GridUnitType.Star)});
                 bars.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(Math.Max(0,total-used),GridUnitType.Star)});
-                Put(bars,new Border{Background=k=="D"?Brush("#3F7CBA"):k=="?"?Muted:Teal,CornerRadius=new CornerRadius(4)},0);
-                Put(line,new Border{Height=9,Child=bars,Margin=new Thickness(6,0,2,0),CornerRadius=new CornerRadius(4),Background=Brush("#E0E9EE")},1);
-                var amount=Label(Meter.Size(used),13,Ink);amount.HorizontalAlignment=HorizontalAlignment.Right;Put(line,amount,2);
-                var pct=Label((used*100/total).ToString("0.#")+"%",13,Muted);pct.HorizontalAlignment=HorizontalAlignment.Right;Put(line,pct,3);
-                rows.Children.Add(new Border{Height=48,Background=Brushes.White,BorderBrush=Line,BorderThickness=new Thickness(0,0,0,1),Padding=new Thickness(0,0,11,0),Child=line});
+                Put(bars,new Border{Background=k=="D"?Res("SuccessDot"):k=="?"?Muted:Res("Accent"),CornerRadius=new CornerRadius(4)},0);
+                Put(line,new Border{Height=8,Child=bars,Margin=new Thickness(6,0,2,0),CornerRadius=new CornerRadius(4),Background=Res("TrackBg")},1);
+                var amount=Label(Meter.Size(used),12.5,Ink);amount.HorizontalAlignment=HorizontalAlignment.Right;Put(line,amount,2);
+                var pct=Label((used*100/total).ToString("0.#")+"%",12.5,Muted);pct.HorizontalAlignment=HorizontalAlignment.Right;Put(line,pct,3);
+                rows.Children.Add(new Border{Height=44,Background=Res("SurfaceCard"),BorderBrush=Line,BorderThickness=new Thickness(0,0,0,1),Padding=new Thickness(6,0,12,0),Child=line});
             }
             d.ShowDialog();
         }

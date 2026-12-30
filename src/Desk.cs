@@ -40,9 +40,21 @@ namespace SwitchDesk {
         internal static SolidColorBrush Brush(string hex) {
             var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));b.Freeze();return b;
         }
-        static readonly Brush Ink=Brush("#172F40"),Muted=Brush("#607787"),Teal=Brush("#00786D"),Line=Brush("#E4ECF1"),Red=Brush("#AD463B");
+        internal Brush Res(string key){return (Brush)W.FindResource(key);}
+        static void Bind(FrameworkElement el,DependencyProperty prop,string key){el.SetResourceReference(prop,key);}
+        Brush Ink{get{return Res("LabelPrimary");}}
+        Brush Muted{get{return Res("LabelSecondary");}}
+        Brush Teal{get{return Res("AccentText");}}
+        Brush Green{get{return Res("SuccessText");}}
+        Brush Line{get{return Res("Separator");}}
+        Brush Red{get{return Res("DangerText");}}
         internal static TextBlock Label(string s,double size,Brush color) {
             return new TextBlock{Text=s,FontSize=size,Foreground=color,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+        }
+        internal static TextBlock DynLabel(string s,double size,string brushKey) {
+            var tb=new TextBlock{Text=s,FontSize=size,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+            tb.SetResourceReference(TextBlock.ForegroundProperty,brushKey);
+            return tb;
         }
         Button Button(string caption,string style) {
             var b=new Button{Content=caption};
@@ -60,7 +72,10 @@ namespace SwitchDesk {
         bool Running {get{return engine!=null;}}
         internal Desk(LocalStore data,IProxy proxy,bool testing) {
             store=data;os=proxy;test=testing;lease=new Lease(store,os);
+            LoadWindowOptions();
+            Theme.SetMode(windowOptions.Theme);
             using(var r=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))W=(Window)XamlReader.Load(r);
+            Theme.Apply(W);
             if(!test) {
                 W.Height=Math.Max(W.MinHeight,Math.Min(930,SystemParameters.WorkArea.Height-45));
                 W.Width=Math.Max(W.MinWidth,Math.Min(W.Width,SystemParameters.WorkArea.Width-30));
@@ -70,11 +85,8 @@ namespace SwitchDesk {
             }
             loading=true;
             C("Mode").ItemsSource=new[]{"默认走代理","默认直连"};
-            C("Scope").ItemsSource=new[]{"Windows 系统代理","仅本地端口"};
             SetupSources();
             C("Mode").SelectionChanged+=(s,e)=>{if(!loading){Draft.OnlySelected=C("Mode").SelectedIndex==1;Changed();}};
-            C("Scope").SelectionChanged+=(s,e)=>{if(!loading){Draft.SystemMode=C("Scope").SelectedIndex==0;Changed();}};
-            T("Port").TextChanged+=(s,e)=>{if(!loading)Changed();};
             T("Input").PreviewKeyDown+=(s,e)=>{
                 if(e.Key==Key.Enter && (Keyboard.Modifiers&ModifierKeys.Shift)==0){e.Handled=true;AddText();}
             };
@@ -87,7 +99,6 @@ namespace SwitchDesk {
             B("Add").Click+=(s,e)=>AddText();
             B("Simulate").Click+=(s,e)=>Simulate();
             B("Help").Click+=(s,e)=>Safe(Help);
-            B("Tray").Click+=(s,e)=>BackgroundWindow(true);
             B("Preferences").Click+=(s,e)=>Safe(OpenPreferences);
             B("Reload").Click+=async(s,e)=>await ReadCatalog(false);
             foreach(var k in new[]{"TryApp","TrySite"}) {
@@ -106,21 +117,34 @@ namespace SwitchDesk {
                 else if(e.Key==Key.F5){e.Handled=true;await ReadCatalog(false);}
             };
             SetupBoard();
-            LoadWindowOptions();
             if(!test) {
                 bool initialized=false;
                 W.Loaded+=async(s,e)=>{if(initialized)return;initialized=true;PrepareTray();await ReadCatalog(true);};
                 HookWindowActions();
+                Microsoft.Win32.SystemEvents.UserPreferenceChanged+=OnUserPreferenceChanged;
                 timer.Tick+=async(s,e)=>await Tick();
             }
+        }
+        void OnUserPreferenceChanged(object sender,Microsoft.Win32.UserPreferenceChangedEventArgs e) {
+            if(e.Category==Microsoft.Win32.UserPreferenceCategory.General && windowOptions!=null && windowOptions.Theme=="system") {
+                if(!W.Dispatcher.HasShutdownStarted)
+                    W.Dispatcher.BeginInvoke(new Action(()=>ApplyTheme("system")));
+            }
+        }
+        internal void ApplyTheme(string mode) {
+            Theme.SetMode(mode);
+            Theme.Apply(W);
+            foreach(Window owned in W.OwnedWindows)Theme.ApplyTitleBar(owned);
+            if(Draft!=null && CatalogData!=null) {
+                RenderSources();RenderRules();RenderPresets();StyleBoardTarget();UpdateBoard();
+            }
+            Status();
         }
         internal void Populate(Config config,Catalog data) {
             loading=true;
             Draft=config;CatalogData=data;data.Init(config);
             SetActions(null);
             C("Mode").SelectedIndex=Draft.OnlySelected?1:0;
-            C("Scope").SelectedIndex=Draft.SystemMode?0:1;
-            T("Port").Text=Draft.Port.ToString();
             RenderSources();RenderRules();RenderPresets();UpdateBoard();
             loading=false;Status();Hints();
         }
@@ -172,6 +196,8 @@ namespace SwitchDesk {
             tab=i;
             for(int j=0;j<5;j++)UI<FrameworkElement>("View"+j).Visibility=j==i?Visibility.Visible:Visibility.Collapsed;
             if(UI<RadioButton>("Tab"+i).IsChecked!=true)UI<RadioButton>("Tab"+i).IsChecked=true;
+            var title=UI<TextBlock>("ViewTitle");
+            if(title!=null)title.Text=new[]{"分流规则","流量看板","常用预设","规则试算","线路管理"}[i];
             if(i==1)UpdateBoard();
             B("Distribution").Visibility=i==1?Visibility.Visible:Visibility.Collapsed;
             B("ResetTotals").Visibility=i==1?Visibility.Visible:Visibility.Collapsed;
@@ -200,33 +226,42 @@ namespace SwitchDesk {
         }
         void Lock(bool flag) {busy=flag;UI<Grid>("Shell").IsEnabled=!flag;W.Cursor=flag?Cursors.Wait:null;Status();}
         void ReadPort() {
-            int p;
-            if(!int.TryParse(T("Port").Text,out p) || p<1024 || p>65535)throw new Exception("端口需为 1024 到 65535 之间的数字。");
-            Draft.Port=p;
+            if(Draft==null || Draft.Port<1024 || Draft.Port>65535)
+                throw new Exception("端口需为 1024 到 65535 之间的数字。请在「设置」中修改。");
         }
         void Status() {
             bool on=Running;
             bool waiting=on && active.SystemMode && lease.Waiting;
-            L("State").Text=waiting?"等待恢复":on?(active.SystemMode?"已接管系统":"仅本地端口"):"未启动";
-            L("State").Foreground=waiting?Brush("#985311"):on?Teal:Muted;
-            UI<Border>("StatusBox").Background=Brush(waiting?"#FFE9C5":on?"#D3F3EA":"#E2E9EF");
-            UI<System.Windows.Shapes.Ellipse>("Dot").Fill=L("State").Foreground;
+            L("State").Text=waiting?"等待恢复":on?(active.SystemMode?"运行中":"仅本地"):"未启动";
+            L("State").Foreground=waiting?Res("WarningText"):on?Green:Muted;
+            UI<Border>("StatusBox").Background=Res(waiting?"WarningSoft":on?"SuccessSoft":"SurfaceInset");
+            UI<System.Windows.Shapes.Ellipse>("Dot").Fill=waiting?Res("WarningDot"):on?Res("SuccessDot"):Res("IconMutedBrush");
+            var cfgRef=on?active:Draft;
+            if(cfgRef!=null) {
+                B("Copy").Content=(cfgRef.SystemMode?"系统":"本地")+" · "+Host(cfgRef);
+                B("Copy").ToolTip="点击复制本地代理入口 "+Host(cfgRef)+"（可在「设置」中修改）";
+            }
             try{
-                L("OsLabel").Text="Windows   "+os.Read().Describe()+(waiting?"  ·  仅本地分流，未接管":on?"  ·  默认  "+activeRoute:"");
+                L("OsLabel").Text=waiting?"仅本地 · 系统代理已让位":on?"默认 "+activeRoute:"Windows "+os.Read().Describe();
                 L("OsLabel").ToolTip=on?"本地入口 "+Host(active)+"  ·  默认 "+activeRoute+"。接管状态不代表节点连通。":L("OsLabel").Text;
             }catch{L("OsLabel").Text="系统代理状态未知";}
-            C("Scope").IsEnabled=T("Port").IsEnabled=!on;
-            B("PickCore").IsEnabled=B("AutoCore").IsEnabled=!on;
-            B("Power").Content=on?"停止并恢复":"启动分流";
-            if(on && (!active.SystemMode || waiting))B("Power").Content="停止分流";
-            B("Power").Background=Brush(on?"#FFD9CE":"#63E0C2");
-            B("Save").Content=(on?"保存并应用":"保存设置")+(dirty?"  •":"");
-            B("Save").Background=Brush(dirty && on?"#97530E":"#264555");
+            B("Power").Content=on?(active.SystemMode && !waiting?"停止并恢复":"停止分流"):"启动分流";
+            B("Power").Background=on?Res("DangerSoft"):Res("AccentGradient");
+            B("Power").Foreground=on?Red:Brushes.White;
+            B("Power").BorderBrush=on?Res("DangerBorder"):Brush("#28FFFFFF");
+            var save=B("Save");
+            if(dirty && on) {
+                save.Content="应用 •";save.Background=Res("WarningSoft");save.Foreground=Res("WarningText");save.BorderBrush=Res("WarningBorder");
+            } else if(dirty) {
+                save.Content="保存 •";save.Background=Res("AccentSoft");save.Foreground=Teal;save.BorderBrush=Res("AccentBorder");
+            } else {
+                save.Content=on?"已应用":"保存";save.Background=Res("SurfaceInset");save.Foreground=Muted;save.BorderBrush=Brushes.Transparent;
+            }
             if(tray!=null) {
                 string tt="VPN-switch · "+(waiting?"等待恢复":on?(active.OnlySelected?"默认直连":active.Name(active.Primary)):"未启动");
                 tray.Text=tt.Length>63?tt.Substring(0,63):tt;
             }
-            if(!on)L("Speed").Text="仅统计经过本机入口的流量";
+            if(!on)L("Speed").Text="仅统计经由本机入口的流量";
         }
         async Task Choose(string key,bool viaTray) {
             if(busy || picking || Draft==null)return;

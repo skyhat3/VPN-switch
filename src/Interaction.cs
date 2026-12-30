@@ -63,8 +63,13 @@ namespace SwitchDesk {
     internal partial class Desk {
         Window Dialog(string title,int width,int height) {
             var dialog=new Window{Owner=test?null:W,Title=title,Width=width,Height=height,WindowStartupLocation=WindowStartupLocation.CenterOwner,
-                ShowInTaskbar=false,ResizeMode=ResizeMode.NoResize,FontFamily=W.FontFamily,FontSize=14,Foreground=Ink,
-                Background=Brush("#F5F8FA"),Resources=W.Resources,Icon=W.Icon};
+                ShowInTaskbar=false,ResizeMode=ResizeMode.NoResize,FontFamily=W.FontFamily,FontSize=13,
+                Resources=W.Resources,Icon=W.Icon,UseLayoutRounding=true,SnapsToDevicePixels=true};
+            dialog.SetResourceReference(Control.BackgroundProperty,"WindowBg");
+            dialog.SetResourceReference(Control.ForegroundProperty,"LabelPrimary");
+            TextOptions.SetTextFormattingMode(dialog,TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(dialog,TextRenderingMode.Grayscale);
+            Theme.ApplyTitleBar(dialog);
             if(test){dialog.Opacity=0;dialog.ShowActivated=false;dialog.WindowStartupLocation=WindowStartupLocation.Manual;dialog.Left=-9000;dialog.Top=-9000;}
             return dialog;
         }
@@ -79,7 +84,9 @@ namespace SwitchDesk {
             browse.HorizontalAlignment=HorizontalAlignment.Left;add.HorizontalAlignment=HorizontalAlignment.Right;
             footer.Children.Add(browse);footer.Children.Add(add);
             DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);
-            var list=new ListBox{SelectionMode=SelectionMode.Extended,BorderBrush=Brush("#D2E0E8"),Padding=new Thickness(6)};
+            var list=new ListBox{SelectionMode=SelectionMode.Extended,Padding=new Thickness(4)};
+            list.SetResourceReference(Control.BackgroundProperty,"SurfaceCard");
+            list.SetResourceReference(Control.BorderBrushProperty,"SurfaceCardBorder");
             panel.Children.Add(list);
             var names=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var p in Process.GetProcesses())using(p) {
@@ -109,10 +116,15 @@ namespace SwitchDesk {
             var d=Dialog("VPN-switch  ·  使用说明",664,611);
             var panel=new StackPanel{Margin=new Thickness(24,15,24,24)};
             d.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            var cardStyle=Style("GroupCard");
             Action<string,string> section=(h,t)=>{
-                var title=Label(h,16,Ink);title.FontWeight=FontWeights.SemiBold;title.Margin=new Thickness(0,13,0,6);
-                var desc=Label(t,13,Brush("#40596A"));desc.LineHeight=23;desc.TextWrapping=TextWrapping.Wrap;
-                panel.Children.Add(title);panel.Children.Add(desc);
+                var card=new Border{Style=cardStyle,Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10)};
+                var inner=new StackPanel();
+                var title=DynLabel(h,14,"AccentText");title.FontWeight=FontWeights.SemiBold;title.Margin=new Thickness(0,0,0,5);
+                var desc=DynLabel(t,12.5,"LabelSecondary");desc.LineHeight=21;desc.TextWrapping=TextWrapping.Wrap;
+                inner.Children.Add(title);inner.Children.Add(desc);
+                card.Child=inner;
+                panel.Children.Add(card);
             };
             section("01   添加线路，按需接管",
                 "通过「添加线路」接入订阅链接、节点文本、配置文件或运行中的 HTTP / SOCKS5 本地端口。上方列表切换主线，各线路可独立选节点。同一来源还可以添加多个「预设节点」，在首页快捷栏或托盘一键热切换为主线路，也可在分流规则中单独指定出口。「启动分流」按当前接管范围直接启动，不再弹出确认框。应用新配置会断开本工具的旧连接，下载可能需要重试。");
@@ -125,7 +137,7 @@ namespace SwitchDesk {
             section("03   用看板找出耗流量的程序",
                 "按程序和出口分组，展开后可看域名。选中一行后可在上方快捷栏选择任意出口或预设节点（直连、跟随主线路、指定线路、阻止）一键改规则，也可右键连接行快捷切换或移除已有规则。运行中且无其他待保存改动时会立即热重载生效。每约 0.7 秒在本机采样，短连接可能无法归属。数字不含服务商倍率、协议开销，不是订阅账单。会话明细不写入磁盘。");
             section("04   适用范围",
-                "系统代理只覆盖遵循 Windows 代理设置的连接。只想给个别应用用时选「仅本地端口」，在应用里填写上方入口。自带代理、部分游戏、UDP 或绕开代理的流量可能不受控。不是防火墙，也不做整机隔离。直连不会隐藏原 IP。");
+                "系统代理只覆盖遵循 Windows 代理设置的连接。只想给个别应用用时，在「设置 → 网络与内核」选「仅本地端口」，并在应用里填写顶栏的本地入口（点击可直接复制）。自带代理、部分游戏、UDP 或绕开代理的流量可能不受控。不是防火墙，也不做整机隔离。直连不会隐藏原 IP。");
             section("05   与原客户端共存",
                 "直接使用已导入的节点时，无需开启原客户端的系统代理。其他客户端接管时显示「等待恢复」，本地入口继续运行，对方释放后自动接管。也可在「选代理」中主动勾选一次接管。建议关闭其他客户端的 TUN 和代理守护。更新原客户端订阅后点「重读本机」再应用。");
             section("06   开机启动",

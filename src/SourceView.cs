@@ -38,8 +38,6 @@ namespace SwitchDesk {
             B("PickProxy").Click+=async(s,e)=>{
                 try {await PickProxy();} catch(Exception ex){Note(ex.Message,true);}
             };
-            B("PickCore").Click+=(s,e)=>Safe(PickCore);
-            B("AutoCore").Click+=(s,e)=>{if(!Running){Draft.CorePath=null;RenderSources();Changed();}};
             B("AddSource").Click+=(s,e)=>Safe(()=>SourceDialog(null));
             B("TestNode").Click+=async(s,e)=>{if(Draft.Primary!=null)await Probe(Draft.Primary,B("TestNode"));};
             C("PrimaryLine").SelectionChanged+=async(s,e)=>{
@@ -65,15 +63,6 @@ namespace SwitchDesk {
             B("UpdateFeeds").Click+=async(s,e)=>await UpdateLinks(null);
             B("Distribution").Click+=(s,e)=>Safe(Distribution);
         }
-        void PickCore() {
-            if(Running)return;
-            var d=new OpenFileDialog{Title="选择受信任的 Mihomo 内核",Filter="Mihomo 内核|*mihomo*.exe",CheckFileExists=true};
-            if(d.ShowDialog(W)!=true)return;
-            if(d.FileName.StartsWith(@"\\") || Path.GetFileName(d.FileName).IndexOf("mihomo",StringComparison.OrdinalIgnoreCase)<0)
-                throw new Exception("请使用本机受信任的 Mihomo 可执行文件。");
-            if(!Ask("启动或检测时会执行这个文件，并传递所选节点信息。请只使用可信来源。\n\n"+d.FileName+"\n\n保存为独立内核路径？"))return;
-            Draft.CorePath=d.FileName;RenderSources();Changed();
-        }
         void RenderSources() {
             syncing=true;
             try {
@@ -89,10 +78,6 @@ namespace SwitchDesk {
                 K("AutoSync").IsChecked=Draft.SyncClients;
                 B("RecoverSources").Visibility=Draft.Ignored.Count>0?Visibility.Visible:Visibility.Collapsed;
                 B("UpdateFeeds").IsEnabled=Draft.Sources.Any(s=>s.Kind=="url");
-                string core=CoreFinder.Resolve(Draft.CorePath);
-                L("CoreLabel").Text=File.Exists(core)?"Mihomo  ·  "+core:"未找到内核。请选择受信任的 mihomo.exe 或 verge-mihomo.exe。";
-                L("CoreLabel").ToolTip=L("CoreLabel").Text;
-                L("CoreLabel").Foreground=File.Exists(core)?Muted:Red;
                 RenderPresetBar();
                 RenderFeedRows();
             } finally {syncing=false;}
@@ -111,11 +96,11 @@ namespace SwitchDesk {
                 var current=CatalogData.Current(Draft,src.Id);
                 bool active=Draft.Primary==src.Id;
                 var label=new TextBlock{Text=isDefault?"默认":src.Title,MaxWidth=175,TextTrimming=TextTrimming.CharacterEllipsis};
-                var btn=new Button{Content=label,Height=27,Padding=new Thickness(10,0,10,0),Margin=new Thickness(0,0,7,5),FontSize=12};
+                var btn=new Button{Content=label,Height=26,Padding=new Thickness(10,0,10,0),Margin=new Thickness(0,0,6,5),FontSize=12};
                 btn.FontWeight=active?FontWeights.SemiBold:FontWeights.Medium;
-                btn.Background=current==null?Brush("#FFF0EB"):active?Brush("#DCF5ED"):Brush("#F1F5F8");
-                btn.BorderBrush=active?Brush("#8ED4C3"):Brushes.Transparent;
-                btn.Foreground=current==null?Red:active?Brush("#00695E"):Ink;
+                btn.Background=current==null?Res("DangerSoft"):active?Res("AccentSoft"):Res("SurfaceInset");
+                btn.BorderBrush=current==null?Res("DangerBorder"):active?Res("AccentBorder"):Res("SurfaceCardBorder");
+                btn.Foreground=current==null?Red:active?Teal:Ink;
                 btn.IsEnabled=current!=null;
                 btn.ToolTip=(isDefault?parent.Title+"（默认）":src.Title)+"\n节点："+(current==null?"原节点已失效，请重选":current.Title)+
                     (isDefault?"\n点击切换回该来源默认节点":"\n点击切换为主线路，右键可编辑、检测或移除");
@@ -135,17 +120,16 @@ namespace SwitchDesk {
             };
             bool canAdd=CatalogData.List(parent.Id).Length>0;
             if(presets.Length==0) {
-                var hint=Label("可将同一来源的常用节点存为预设，支持一键切换或分流",12,Muted);
-                hint.Margin=new Thickness(0,0,10,5);chips.Children.Add(hint);
-                var add=Button("＋ 预设当前节点",null);add.Height=27;add.Padding=new Thickness(10,0,10,0);
-                add.Margin=new Thickness(0,0,0,5);add.FontSize=12;add.Background=Brush("#E8F7F3");add.Foreground=Teal;
+                var add=Button("＋ 存为预设","Tinted");add.Height=26;add.Padding=new Thickness(10,0,10,0);
+                add.Margin=new Thickness(0,0,0,2);add.FontSize=11.5;
+                add.ToolTip="将当前来源的常用节点存为预设，支持一键切换或独立分流";
                 add.IsEnabled=canAdd;add.Click+=(s,e)=>Safe(()=>PresetDialog(parent,null,true));
                 chips.Children.Add(add);
             } else {
                 chips.Children.Add(makeChip(parent,true));
                 foreach(var p in presets)chips.Children.Add(makeChip(p,false));
-                var add=Button("＋ 添加预设",null);add.Height=27;add.Padding=new Thickness(10,0,10,0);
-                add.Margin=new Thickness(0,0,0,5);add.FontSize=12;add.Background=Brush("#E8F7F3");add.Foreground=Teal;
+                var add=Button("＋ 添加预设","Tinted");add.Height=26;add.Padding=new Thickness(10,0,10,0);
+                add.Margin=new Thickness(0,0,0,5);add.FontSize=11.5;
                 add.IsEnabled=canAdd;add.Click+=(s,e)=>Safe(()=>PresetDialog(parent,null,true));
                 chips.Children.Add(add);
             }
@@ -175,19 +159,19 @@ namespace SwitchDesk {
                 bool chosen=Draft.Primary==key;
                 var nodes=CatalogData.List(key);
                 var current=CatalogData.Current(Draft,key);
-                var grid=Cols(215,0,87,91,68);
-                var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};
-                var label=Label(isPreset?"↳ "+src.Title:src.Title,isPreset?13:14,chosen?Teal:Ink);
+                var grid=Cols(180,0,78,72,62);
+                var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)};
+                var label=Label(isPreset?"↳ "+src.Title:src.Title,isPreset?12.5:13,chosen?Teal:Ink);
                 label.ToolTip=src.Title;label.FontWeight=FontWeights.SemiBold;
                 title.Children.Add(label);
                 string subText;
-                if(isPreset)subText="预设节点   ·   来自 "+parent.Title+(current==null?"   ·   待检查":"");
+                if(isPreset)subText="预设 · "+parent.Title+(current==null?" · 待检查":"");
                 else {
                     int pc=Draft.PresetsOf(key).Count();
-                    subText=src.KindText+"   ·   "+(current==null?"待检查":nodes.Length+" 个节点")+(pc>0?"   ·   "+pc+" 个预设":"");
+                    subText=src.KindText+" · "+(current==null?"待检查":nodes.Length+" 节点")+(pc>0?" · "+pc+" 预设":"");
                 }
-                var detail=Label(subText,12,current==null?Red:Muted);
-                detail.Margin=new Thickness(0,3,0,0);
+                var detail=Label(subText,11,current==null?Red:Muted);
+                detail.Margin=new Thickness(0,2,0,0);
                 detail.ToolTip=CatalogData.Problems.ContainsKey(key)?CatalogData.Problems[key]:
                     isPreset?"与「"+parent.Title+"」共享节点数据":
                     src.Kind=="file" || src.Auto?src.Location:
@@ -195,23 +179,26 @@ namespace SwitchDesk {
                 title.Children.Add(detail);
                 if(isPreset) {
                     var wrap=Cols(-1,0);
-                    Put(wrap,new Border{Width=3,CornerRadius=new CornerRadius(1.5),Background=Brush(chosen?"#00786D":"#B8DBD4"),Margin=new Thickness(6,8,9,8)},0);
+                    Put(wrap,new Border{Width=2.5,CornerRadius=new CornerRadius(1.25),Background=Res(chosen?"Accent":"AccentBorder"),Margin=new Thickness(4,9,8,9)},0);
                     Put(wrap,title,1);Put(grid,wrap,0);
                 } else Put(grid,title,0);
-                var box=new ComboBox{Height=isPreset?32:34,Margin=new Thickness(0,0,10,0)};
+                var box=new ComboBox{Height=isPreset?29:30,Margin=new Thickness(0,0,8,0)};
                 FillNode(box,key);
                 box.SelectionChanged+=(s,e)=>{if(!syncing && !loading)ChooseNode(key,box.SelectedItem as Node);};Put(grid,box,1);
-                var button=Button(chosen?"✓ 主线路":"设为主线","Ghost");button.Height=30;button.Padding=new Thickness(6,0,6,0);
-                button.FontSize=12;button.Foreground=chosen?Teal:Muted;button.Margin=new Thickness(4,0,4,0);
-                button.Background=chosen?Brush("#DCF5ED"):Brush("#F1F5F8");
+                var button=Button(chosen?"✓ 主线路":"设为主线","Ghost");button.Height=26;button.Padding=new Thickness(6,0,6,0);
+                button.FontSize=11.5;button.Foreground=chosen?Green:Muted;button.Margin=new Thickness(3,0,3,0);
+                button.Background=chosen?Res("SuccessSoft"):Res("SurfaceInset");
+                button.BorderBrush=chosen?Res("SuccessBorder"):Brushes.Transparent;
                 button.Click+=async(s,e)=>await Choose(key,false);button.IsEnabled=current!=null;Put(grid,button,2);
-                var check=Button(probeResults.ContainsKey(key)?probeResults[key]:"检测","Ghost");check.Height=30;check.FontSize=12;
+                var check=Button(probeResults.ContainsKey(key)?probeResults[key]:"检测","Ghost");check.Height=26;check.FontSize=11.5;
                 check.Padding=new Thickness(4,0,4,0);check.IsEnabled=current!=null;check.Foreground=Teal;
                 check.Click+=async(s,e)=>await Probe(key,check);Put(grid,check,3);
-                var more=Button("管理 ▾","Ghost");more.Padding=new Thickness(5,0,5,0);more.Height=30;more.FontSize=12;
+                var more=Button("管理 ▾","Ghost");more.Padding=new Thickness(4,0,4,0);more.Height=26;more.FontSize=11.5;
                 more.Click+=(s,e)=>OpenMenu(src,more);Put(grid,more,4);
-                rows.Children.Add(new Border{Child=grid,Height=isPreset?56:65,Background=isPreset?Brush("#F8FBFC"):Brushes.Transparent,
-                    BorderBrush=Line,BorderThickness=new Thickness(0,0,0,1),Margin=new Thickness(0,0,5,0),Padding=new Thickness(12,0,12,0)});
+                rows.Children.Add(new Border{Child=grid,Height=isPreset?48:54,
+                    Background=chosen?Res("AccentSoft"):isPreset?Res("RowAltHover"):Brushes.Transparent,
+                    BorderBrush=Line,BorderThickness=new Thickness(0,0,0,1),
+                    Padding=new Thickness(10,0,8,0)});
             };
             foreach(var p in Draft.Sources.Where(x=>!x.IsPreset)) {
                 var children=Draft.PresetsOf(p.Id).ToArray();
