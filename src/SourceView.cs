@@ -35,6 +35,9 @@ namespace SwitchDesk {
             }
         }
         void SetupSources() {
+            B("PickProxy").Click+=async(s,e)=>{
+                try {await PickProxy();} catch(Exception ex){Note(ex.Message,true);}
+            };
             B("PickCore").Click+=(s,e)=>Safe(PickCore);
             B("AutoCore").Click+=(s,e)=>{if(!Running){Draft.CorePath=null;RenderSources();Changed();}};
             B("AddSource").Click+=(s,e)=>Safe(()=>SourceDialog(null));

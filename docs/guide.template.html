@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
-<title>VPN-switch 2.1 · 快速上手</title>
+<title>VPN-switch 2.1.2 · 快速上手</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#182f3e;font:16px/1.8 "Microsoft YaHei UI",sans-serif}main{max-width:1010px;margin:0 auto;padding:30px 26px 64px}header{background:#142f40;color:white;border-radius:17px;padding:30px 36px}h1,h2,p{margin:0}h1{font-size:32px;font-weight:600;letter-spacing:.3px}header p{color:#d4e1e7}nav{margin-top:18px}a{color:#086a64}nav a{color:#70e4c8;margin-right:23px;text-decoration:none;font-weight:600}
 section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce6eb;border-radius:14px}h2{font-size:23px;line-height:1.45;margin-bottom:14px}h2 span{color:#008573;font-size:18px;margin-right:13px}p+p{margin-top:10px}b,strong{color:#026b62}img{display:block;margin:15px auto 0;width:100%;height:auto;border-radius:10px;border:1px solid #dae5ec}figcaption{color:#567181;font-size:14px;margin-top:7px}figure{margin:20px 0 0}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;border-bottom:1px solid #e3ebef;padding:10px 9px}th{background:#eff6f7}code,kbd{background:#eef4f6;padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}ol{padding-left:24px;margin:7px 0 17px}li{margin:6px 0}aside{background:#eaf8f4;padding:12px 17px;border-left:4px solid #0c907e;margin:16px 0 0}small{font-size:14px;color:#587081;display:block;margin-top:12px}footer{text-align:center;font-size:13px;margin-top:24px;color:#647988}
@@ -8,7 +8,7 @@ section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce
 
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}.pair figure{margin:0}figure.sm{max-width:650px;margin:auto}h3{font-size:17px;color:#134f59}img{height:auto} @media(max-width:790px){.pair{display:block}}
 </style></head><body><main>
-<header><h1>VPN-switch 2.1 · 通用版</h1>
+<header><h1>VPN-switch 2.1.2 · 通用版</h1>
 <p>一条订阅、一份文件或一个本机代理端口，都可以是一条线路。线路数量不再固定为三条。</p>
 <nav><a href="#add">接入线路</a><a href="#switch">切换和分流</a><a href="#meter">流量分配</a><a href="#help">更新与恢复</a></nav></header>
 <section id="add"><h2><span>01</span>＋ 添加线路</h2>
@@ -23,7 +23,7 @@ section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce
 <aside><b>区分两个端口：</b> 顶部的 <code>17890</code> 是 VPN-switch 接收程序流量的入口。「添加线路」中填写其他客户端监听的端口，必须与自己的入口不同。保持那个客户端运行，不要让它再把流量转回本工具。</aside>
 <small>文件支持含内联代理的 Clash/Mihomo YAML 或同结构 JSON、常见节点链接和 Base64 文本。不一定支持服务商私有格式或仅含外部 providers 的配置，这种情况下建议使用原客户端本机端口。</small></section>
 <section id="switch"><h2><span>02</span>默认走代理，指定应用或网页例外</h2>
-<ol><li>在「线路管理」为每条线路选好节点。点「设为主线」或使用上方主线路列表。可先在「规则试算」离线验证。</li>
+<ol><li>点「选代理」搜索节点，选择「检测并启动」或「检测并应用」。检测失败不会切换。若显示「等待恢复」，关闭其他客户端的系统代理后会自动恢复，也可在选择器中勾选一次接管。</li><li>在「线路管理」为每条线路选好节点。点「设为主线」或使用上方主线路列表。可先在「规则试算」离线验证。</li>
 <li>点击「分流规则」；输入域名、网址或程序名，选择出口再点添加。也可以拖入程序、快捷方式或网页链接，或从运行中选择。每条新增线路会自动成为可选出口。</li>
 <li>按 <kbd>Ctrl + S</kbd> 保存。点击「启动分流」后再确认接管。只想让个别软件接入，可以选择<b>仅本地端口</b>，再在该软件中填写顶部 HTTP / SOCKS5 入口。</li>
 <li>运行时若没有其他待保存改动，可直接从主线路列表或托盘切换。其他改动点击「保存并应用」后生效。应用配置会断开旧连接，长下载可能需要重试。</li></ol>
@@ -47,4 +47,4 @@ section{margin-top:22px;padding:27px 34px;background:white;border:1px solid #dce
 <p><b>停止：</b>关闭窗口或「停止并恢复」会尝试还原 Windows 代理。「收至托盘」继续运行。异常退出可重开工具或完全退出后双击「恢复系统代理.cmd」。如果使用了仅本地端口，请自行撤销目标程序里的代理设置。</p>
 <p><b>移到其他电脑：</b>需 Windows x64、.NET Framework 4.8 和兼容的 Mihomo 内核，无需 Python。在「线路管理」底部选择受信任的内核文件。设置和订阅缓存以当前 Windows 账号加密，不要从其他账号直接复制，重新导入即可。</p>
 <small>2.x 单独保存到 %LOCALAPPDATA%\VPN-switch\universal.bin。1.0 保留原设置，不要让两个版本同时运行。更多限制及格式说明见 README.md。</small>
-</section><footer>VPN-switch 2.1 · Windows x64 · 本页可离线查看</footer></main></body></html>
+</section><footer>VPN-switch 2.1.2 · Windows x64 · 本页可离线查看</footer></main></body></html>

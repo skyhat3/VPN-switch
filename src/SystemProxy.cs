@@ -117,6 +117,55 @@ namespace SwitchDesk {
         const string Key="restore";
         public Lease(LocalStore store,IProxy os) {this.store=store;this.os=os;}
         public bool Pending {get{return File.Exists(store.FileName(Key));}}
+        public bool Waiting {get;private set;}
+        ProxyState released;
+        string observed;
+        int misses;
+        static bool Listening(int port) {
+            return System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties()
+                .GetActiveTcpListeners().Any(x=>x.Port==port);
+        }
+        public void Follow(int port,Func<bool> ready) {
+            var now=os.Read();
+            if((now.Flags&6)==2 && now.Server=="127.0.0.1:"+port) {
+                Waiting=false;released=null;observed=null;misses=0;return;
+            }
+            Waiting=true;
+            if((now.Flags&4)!=0){released=null;observed=null;misses=0;return;}
+            bool stale=(now.Flags&2)!=0;
+            if(stale) {
+                var match=Regex.Match(now.Server??"",@"^(?:localhost|127\.0\.0\.1):(\d{1,5})$",RegexOptions.IgnoreCase);
+                if(!match.Success){released=null;observed=null;misses=0;return;}
+                int other=int.Parse(match.Groups[1].Value);
+                if(Listening(other)){observed=now.Server;released=null;misses=0;return;}
+                // Only treat a dead port as released if we saw it listening first.
+                if(observed!=now.Server || ++misses<4){released=null;return;}
+            } else {observed=null;misses=0;}
+            if(!now.Same(released)){released=now;return;}
+            released=null;
+            var data=store.Get<LeaseData>(Key);
+            if(data==null || data.Active.Server!="127.0.0.1:"+port || !ready() || !now.Same(os.Read()))return;
+            // Never restore a dead upstream after stopping or crashing.
+            data.Original=stale?new ProxyState{Flags=(now.Flags&~2)|1,Server="",Bypass=now.Bypass}:now;
+            store.Put(Key,data);
+            if(!now.Same(os.Read()) || (stale && Listening(int.Parse(now.Server.Split(':')[1]))))return;
+            os.Write(data.Active);
+            Waiting=!data.Active.Same(os.Read());
+        }
+        // One explicit takeover only. Keep the original restore point and watchdog.
+        public bool Reclaim(int port,ProxyState expected,Func<bool> ready) {
+            if(expected==null || (expected.Flags&4)!=0)return false;
+            var data=store.Get<LeaseData>(Key);
+            if(data==null || data.Active.Server!="127.0.0.1:"+port || !ready())return false;
+            var now=os.Read();
+            if(!data.Active.Same(now)) {
+                if(!expected.Same(now))return false;
+                os.Write(data.Active);
+            }
+            Waiting=!data.Active.Same(os.Read());
+            released=null;observed=null;misses=0;
+            return !Waiting;
+        }
         public bool Owns(int port) {
             var state=os.Read();
             return (state.Flags&2)!=0 && state.Server=="127.0.0.1:"+port;
@@ -131,9 +180,11 @@ namespace SwitchDesk {
                 }
             }
         }
-        public void Acquire(int port,Action<string> protect) {
+        public void Acquire(int port,Action<string> protect,ProxyState confirmed=null) {
+            Waiting=false;released=null;observed=null;misses=0;
             if(Pending)throw new Exception("检测到上次代理备份，请先恢复。");
             var old=os.Read();
+            if(confirmed!=null && !confirmed.Same(old))throw new Exception("确认后系统代理发生变化，请重新启动分流。");
             if((old.Flags&4)!=0)throw new Exception("当前有 PAC 自动脚本，请先手动停用或选择「仅本地端口」。");
             var target=new ProxyState{Flags=3,Server="127.0.0.1:"+port,Bypass="localhost;127.*;[::1];<local>"};
             if(old.Server==target.Server && (old.Flags&2)!=0)throw new Exception("系统原本已指向同一端口，请更换本地端口后再接管。");
@@ -150,7 +201,7 @@ namespace SwitchDesk {
             var data=store.Get<LeaseData>(Key);
             if(data==null || (expected!=null && expected!=data.Id))return false;
             var current=os.Read();
-            if(current.Server!=data.Active.Server || (current.Flags&2)==0) {
+            if(current.Server!=data.Active.Server || (current.Flags&6)!=2) {
                 store.Remove(Key); return false;
             }
             os.Write(data.Original);

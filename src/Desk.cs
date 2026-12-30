@@ -108,7 +108,7 @@ namespace SwitchDesk {
                 W.Loaded+=async(s,e)=>{PrepareTray();await ReadCatalog(true);};
                 W.Closing+=(s,e)=>{
                     if(closing)return;
-                    if(busy){e.Cancel=true;Note("请等待当前操作完成后退出。",true);return;}
+                    if(busy || picking){e.Cancel=true;Note("请先完成当前操作再退出。",true);return;}
                     if(dirty && !Ask("还有未保存的改动，确定放弃并退出？")){e.Cancel=true;return;}
                     if(!Stop(true)){e.Cancel=true;return;}
                     timer.Stop();closing=true;if(tray!=null){tray.Visible=false;tray.Dispose();}
@@ -168,7 +168,7 @@ namespace SwitchDesk {
         void Changed() {
             if(loading)return;
             dirty=true;Status();Hints();Scenario();
-            Note(Running?"有未应用的更改，点击「保存并应用」后生效，现有连接将重新建立。":"更改待保存。启动时会一并保存，或按 Ctrl + S。",false);
+            Note(Running?"当前仍使用原设置，点击「保存并应用」后生效，现有连接将重新建立。":"更改待保存。启动时会一并保存，或按 Ctrl + S。",false);
         }
         internal void SelectTab(int i) {
             tab=i;
@@ -208,27 +208,30 @@ namespace SwitchDesk {
         }
         void Status() {
             bool on=Running;
-            L("State").Text=on?(active.SystemMode?"已接管系统":"仅本地端口"):"未启动";
-            L("State").Foreground=on?Teal:Muted;
-            UI<Border>("StatusBox").Background=Brush(on?"#D3F3EA":"#E2E9EF");
-            UI<System.Windows.Shapes.Ellipse>("Dot").Fill=on?Teal:Muted;
+            bool waiting=on && active.SystemMode && lease.Waiting;
+            L("State").Text=waiting?"等待恢复":on?(active.SystemMode?"已接管系统":"仅本地端口"):"未启动";
+            L("State").Foreground=waiting?Brush("#985311"):on?Teal:Muted;
+            UI<Border>("StatusBox").Background=Brush(waiting?"#FFE9C5":on?"#D3F3EA":"#E2E9EF");
+            UI<System.Windows.Shapes.Ellipse>("Dot").Fill=L("State").Foreground;
             try{
-                L("OsLabel").Text="Windows   "+os.Read().Describe()+(on?"     ·    当前默认  "+active.Name(Policy.Fallback(active)):"");
+                L("OsLabel").Text="Windows   "+os.Read().Describe()+(waiting?"  ·  仅本地分流，未接管":on?"  ·  默认  "+activeRoute:"");
+                L("OsLabel").ToolTip=on?"本地入口 "+Host(active)+"  ·  默认 "+activeRoute+"。接管状态不代表节点连通。":L("OsLabel").Text;
             }catch{L("OsLabel").Text="系统代理状态未知";}
             C("Scope").IsEnabled=T("Port").IsEnabled=!on;
             B("PickCore").IsEnabled=B("AutoCore").IsEnabled=!on;
             B("Power").Content=on?"停止并恢复":"启动分流";
-            if(on && !active.SystemMode)B("Power").Content="停止分流";
+            if(on && (!active.SystemMode || waiting))B("Power").Content="停止分流";
             B("Power").Background=Brush(on?"#FFD9CE":"#63E0C2");
             B("Save").Content=(on?"保存并应用":"保存设置")+(dirty?"  •":"");
+            B("Save").Background=Brush(dirty && on?"#97530E":"#264555");
             if(tray!=null) {
-                string tt="VPN-switch · "+(on?(active.OnlySelected?"默认直连":active.Name(active.Primary)):"未启动");
+                string tt="VPN-switch · "+(waiting?"等待恢复":on?(active.OnlySelected?"默认直连":active.Name(active.Primary)):"未启动");
                 tray.Text=tt.Length>63?tt.Substring(0,63):tt;
             }
             if(!on)L("Speed").Text="仅统计经过本机入口的流量";
         }
         async Task Choose(string key,bool viaTray) {
-            if(busy || Draft==null)return;
+            if(busy || picking || Draft==null)return;
             if(CatalogData.Current(Draft,key)==null){RenderSources();Note("请先在「线路管理」中为该线路选择有效节点。",true);return;}
             if(key==Draft.Primary && !viaTray)return;
             if(viaTray && dirty){Show();Note("请先保存当前改动，再从托盘切换。",true);return;}
@@ -242,13 +245,8 @@ namespace SwitchDesk {
             if(!delayAsked && !Ask("通过所选节点向 www.gstatic.com/generate_204 发送一次小型连通性请求？会消耗少量流量，不会自动重复。"))return;
             delayAsked=true;Lock(true);control.Content="检测中";
             try {
-                var cfg=Draft.Copy();cfg.Items.Clear();cfg.Primary=key;cfg.OnlySelected=false;
-                string result=await Task.Run(()=>{
-                    cfg.Port=Engine.FreePort();
-                    using(var probe=new Engine(Path.Combine(store.Root,"probe"),cfg.CorePath)) {
-                        probe.Start(cfg.Port,probe.Prepare(cfg,CatalogData));return probe.Delay(key);
-                    }
-                });
+                var cfg=Draft.Copy();cfg.Primary=key;
+                string result=await CheckProxy(cfg);
                 probeResults[key]=result;control.Content=result;Note(Draft.Name(key)+" 测试目标响应："+result+"。仅代表这一次测试。",false);
             }catch(Exception ex){probeResults[key]="未连通";control.Content="未连通";Note("检测失败："+ex.Message,true);}
             finally{RenderSources();Lock(false);}

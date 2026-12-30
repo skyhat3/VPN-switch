@@ -25,6 +25,11 @@ namespace SwitchDesk {
                 Embedded.Init();
                 var c=Config.Defaults();
                 var catalog=Catalog.Load(c); catalog.Migrate(c,false); c.Validate();
+                if(args.Length==3 && args[0]=="--probe-node") {
+                    PickerSmoke(catalog,c,args[1],args[2]);
+                    Ok(now.Same(new WindowsProxy().Read()),"actual Windows proxy unchanged");
+                    return 0;
+                }
                 Console.WriteLine("Automatically discovered: "+c.Sources.Count+" lines / available nodes: "+string.Join("/",c.Keys.Select(k=>catalog.List(k).Length)));
                 foreach(var line in c.Sources)if(catalog.Problems.ContainsKey(line.Id))Console.WriteLine("Problem "+line.Kind+" "+catalog.Problems[line.Id]);
                 if(!string.IsNullOrEmpty(catalog.SyncWarning))Console.WriteLine(catalog.SyncWarning);

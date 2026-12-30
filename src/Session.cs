@@ -10,7 +10,8 @@ using Drawing=System.Drawing;
 
 namespace SwitchDesk {
     internal partial class Desk {
-        async Task SaveOrStart(bool start) {
+        string activeRoute;
+        async Task SaveOrStart(bool start,ProxyState takeOver=null) {
             if(busy || Draft==null || closing)return;
             bool wasRunning=Running;
             bool replacing=false;
@@ -18,11 +19,12 @@ namespace SwitchDesk {
             try {
                 ReadPort(); Draft.Validate();
                 var cfg=Draft.Copy();
+                ProxyState prior=null;
                 if(start && cfg.SystemMode && !test) {
                     if(CatalogData.Tun || CatalogData.Guard) {
                         if(!Ask("Clash Verge 配置中启用了 TUN 或系统代理守护，可能重复代理或抢回设置。建议先关闭并重读订阅。仍要继续吗？"))return;
                     }
-                    var prior=os.Read();
+                    prior=os.Read();
                     if(!Ask("将 Windows 当前用户代理从「"+prior.Describe()+"」切换到 "+Host(cfg)+"。\n\n未匹配流量："+cfg.Name(Policy.Fallback(cfg))+
                         "。停止或退出后将尝试恢复原设置。只影响遵循该代理的程序，不开启 TUN。\n\n确认启动？"))return;
                 }
@@ -39,13 +41,25 @@ namespace SwitchDesk {
                         if(cfg.SystemMode) {
                             Action<string> guard=Lease.Watch;
                             if(test)guard=id=>{};
-                            lease.Acquire(cfg.Port,guard);
+                            lease.Acquire(cfg.Port,guard,prior);
                         }
                         engine=candidate;candidate=null;meter=new Meter();
                     }
-                    active=cfg;meter.Bind(cfg);UpdateBoard();
+                    active=cfg;
+                    var selected=CatalogData.Current(cfg,cfg.Primary);
+                    activeRoute=cfg.OnlySelected?"直连":cfg.Name(cfg.Primary)+(selected==null?"":" · "+selected.Title);
+                    meter.Bind(cfg);UpdateBoard();
                 }
                 store.Put("universal",cfg);dirty=false;
+                if(wasRunning && cfg.SystemMode && takeOver!=null) {
+                    try {
+                        if(!lease.Reclaim(cfg.Port,takeOver,()=>engine.OwnsPort()))
+                            throw new Exception("系统代理或入口已变化，请重新确认。");
+                    } catch(Exception ex){Note("本地线路已应用，但未确认接管。"+ex.Message,true);return;}
+                }
+                if(wasRunning && cfg.SystemMode && lease.Waiting) {
+                    Note("本地线路已应用，系统代理仍在让位。关闭其他客户端的系统代理后自动接管。",false);return;
+                }
                 Note(start?"分流已启动。若程序未切换，请重建连接或检查软件自身的代理设置。":
                     wasRunning?"已应用，旧连接已断开。新连接将按当前规则分流。":"设置已保存在本机，尚未接管网络。",false);
             } catch(Exception ex) {
@@ -83,12 +97,14 @@ namespace SwitchDesk {
                 bool done=Stop(false);
                 Note(done?"独立内核已退出或本地端口丢失，已停止分流。":"独立内核已退出，请检查 Windows 代理。",true);return;
             }
-            if(ticks%4==0) {
+            if(ticks%2==0) {
                 try {
-                    Status();
-                    if(active.SystemMode && !lease.Owns(active.Port)) {
-                        Stop(false);Note("其他程序更改了系统代理。已停止分流，没有覆盖对方的设置。",true);return;
+                    if(active.SystemMode) {
+                        bool wasWaiting=lease.Waiting;
+                        lease.Follow(active.Port,()=>e.OwnsPort());
+                        if(wasWaiting!=lease.Waiting)Note(lease.Waiting?"系统代理已让位，本地分流仍运行。释放后自动恢复。":"已自动恢复系统分流。",false);
                     }
+                    Status();
                 } catch {Note("无法读取系统代理状态，请检查 Windows 设置。",true);}
             }
             sampling=true;
@@ -144,8 +160,8 @@ namespace SwitchDesk {
                 };
                 menu.Items.Add("管理线路",null,(s,e)=>{Show();SelectTab(4);});
                 menu.Items.Add(new Forms.ToolStripSeparator());
-                var stop=menu.Items.Add("停止分流",null,(s,e)=>{if(!busy && !Stop(false))Show();});
-                menu.Opening+=(s,e)=>{stop.Enabled=Running && !busy;routes.Enabled=Draft!=null && Draft.Sources.Count>0 && !busy;};
+                var stop=menu.Items.Add("停止分流",null,(s,e)=>{if(!busy && !picking && !Stop(false))Show();});
+                menu.Opening+=(s,e)=>{e.Cancel=picking;stop.Enabled=Running && !busy;routes.Enabled=Draft!=null && Draft.Sources.Count>0 && !busy;};
                 menu.Items.Add("退出并恢复",null,(s,e)=>{Show();W.Close();});
                 tray.ContextMenuStrip=menu;tray.Visible=true;
             }catch {B("Tray").IsEnabled=false;}

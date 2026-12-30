@@ -7,6 +7,33 @@
   <SolidColorBrush x:Key="Muted" Color="#617687"/>
   <SolidColorBrush x:Key="Teal" Color="#00786D"/>
   <SolidColorBrush x:Key="Hair" Color="#DAE4EB"/>
+  <DataTemplate x:Key="ProxyRow">
+   <Grid Height="44" Margin="10,0" ToolTip="{Binding Description}">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="155"/><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/>
+    </Grid.ColumnDefinitions>
+    <TextBlock VerticalAlignment="Center" Foreground="#00786D" Text="{Binding Line}" TextTrimming="CharacterEllipsis" FontSize="13"/>
+    <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="#172F40" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="6,0"/>
+    <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Result}" Foreground="#53697B" FontSize="12"/>
+   </Grid>
+  </DataTemplate>
+  <Style x:Key="ProxyOption" TargetType="ListBoxItem">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ListBoxItem">
+      <Border x:Name="Row" BorderBrush="Transparent" BorderThickness="3,0,0,0" Background="White">
+       <ContentPresenter/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#F1F6F9"/></Trigger>
+       <Trigger Property="IsSelected" Value="True">
+        <Setter TargetName="Row" Property="Background" Value="#DEF5EE"/><Setter TargetName="Row" Property="BorderBrush" Value="#008978"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="#F1F5F8"/>
    <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="14,0"/>
@@ -208,7 +235,10 @@
      <TextBlock Grid.Column="2" Text="节点" Margin="23,0,13,0" VerticalAlignment="Center" FontWeight="Medium"/>
      <ComboBox Grid.Column="3" Name="PrimaryNode" Height="39"/>
      <Button Grid.Column="4" Name="TestNode" Content="检测" ToolTip="通过当前主线路检测一次连通性" Margin="9,0,0,0" MinWidth="65" Height="39"/>
-     <Button Grid.Column="5" Name="AddSource" Content="＋ 添加线路" Style="{StaticResource Primary}" Margin="14,0,0,0" Height="39" Padding="18,0"/>
+     <StackPanel Grid.Column="5" Orientation="Horizontal">
+      <Button Name="PickProxy" Content="选代理" Style="{StaticResource Primary}" ToolTip="搜索所有线路，检测通过后直接应用" Margin="8,0,0,0" Height="39"/>
+      <Button Name="AddSource" Content="＋ 添加线路" Style="{StaticResource Ghost}" Margin="4,0,0,0" Height="39"/>
+     </StackPanel>
     </Grid>
     <Border Name="PresetBar" BorderThickness="0,1,0,0" BorderBrush="#EAF0F4" Margin="0,11,0,0" Padding="0,9,0,0" Visibility="Collapsed">
      <Grid>

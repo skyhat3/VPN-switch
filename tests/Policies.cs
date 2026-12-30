@@ -87,6 +87,12 @@ namespace SwitchDesk {
             lease.Acquire(17890,v=>{});
             var replacement=new ProxyState{Flags=3,Server="127.0.0.1:5001",Bypass="<local>"};
             system.Current=replacement;
+              int prior=system.Writes;
+              Ok(!lease.Reclaim(17890,state,()=>true) && !lease.Reclaim(17890,replacement,()=>false) && system.Writes==prior,
+                  "manual takeover refuses changed settings or missing local listener");
+              system.Current=new ProxyState{Flags=5};
+              Ok(!lease.Reclaim(17890,system.Current,()=>true) && system.Writes==prior,"takeover cannot override PAC");
+              system.Current=replacement;
             Ok(!lease.Restore(null) && system.Read()==replacement && !lease.Pending,"do not overwrite another client's proxy");
             system.FailNext=true;
             Ok(Rejected(()=>lease.Acquire(17890,v=>{})) && system.Read().Same(replacement) && !lease.Pending,"rollback after simulated failed write");

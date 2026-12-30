@@ -16,6 +16,7 @@ namespace SwitchDesk {
         public void TestSyncActions() {SetActions(null);}
         public Task TestRemoveBoardRule(string kind,string value) {return RemoveBoardRule(kind,value);}
         public Task SampleNow(){return Tick();}
+        public Task TestFollow(){ticks=1;return Tick();}
         public Task LoadTest() {return ReadCatalog(false);}
     }
     internal static partial class Tests {
@@ -23,6 +24,29 @@ namespace SwitchDesk {
             var timer=System.Diagnostics.Stopwatch.StartNew();
             while(!done() && timer.ElapsedMilliseconds<15000){Pump();Thread.Sleep(20);}
             if(!done())throw new Exception("Timeout: "+what);
+        }
+        // Explicit opt-in only: exercise the actual selector and delay endpoint, not a fixture.
+        static void PickerSmoke(Catalog data,Config c,string source,string title) {
+            var line=c.Sources.Single(x=>x.Title==source);
+            var node=data.List(line.Id).Single(x=>x.Title==title);
+            c.Port=GetPort();c.Primary=line.Id;c.Choices[line.Id]=node.Id;
+            if(Application.Current==null)new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+            var fake=new MemoryProxy();
+            var desk=new Desk(new LocalStore(Path.Combine(root,"probe-ui")),fake,true);
+            try {
+                desk.Populate(c,data);
+                WithModal(()=>Click(desk.B("PickProxy")),"ProxyPicker",d=>{
+                    var feedback=Find<TextBlock>(d,"ProxyFeedback");
+                    Ok(feedback.Text.Contains(title) && feedback.Text.Contains(source),"requested node is preselected");
+                    Click(Find<Button>(d,"ProxyApply"));WaitFor(()=>!d.IsVisible || feedback.Text.Contains("未切换"),"real node check");
+                    if(d.IsVisible)throw new Exception(feedback.Text);
+                });
+                WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"selector start");
+                Ok(desk.TestRunning && desk.TestActive.Primary==line.Id && desk.TestActive.Choices[line.Id]==node.Id &&
+                    fake.Writes==1,"real picker probe and isolated launch / mock system: "+desk.B("TestNode").Content);
+                Click(desk.B("Power"));
+            } finally {desk.Cleanup();desk.W.Close();}
         }
         static void UiSession(Catalog data,Config c) {
             var original=SynchronizationContext.Current;
@@ -84,6 +108,57 @@ namespace SwitchDesk {
                 }
                 var refresh=desk.LoadTest();WaitFor(()=>refresh.IsCompleted,"reread");
                 Ok(desk.CatalogData.List(c.Keys[1]).Length>0 && desk.Draft.Items[0].Value=="domain.invalid","manual reload keeps local rules");
+                desk.UI<ComboBox>("Scope").SelectedIndex=0;
+                desk.UI<TextBox>("Port").Text=GetPort().ToString();
+                Click(desk.B("Power"));WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"auto-resume launch");
+                int writes=fake.Writes;
+                Action followTick=()=>{var step=desk.TestFollow();WaitFor(()=>step.IsCompleted,"follow");};
+                using(var other=new MockRoute("Y")){
+                    fake.Current=new ProxyState{Flags=3,Server="127.0.0.1:"+other.Port,Bypass=""};
+                    followTick();followTick();
+                    Ok(desk.TestRunning && fake.Writes==writes && desk.UI<TextBlock>("State").Text=="等待恢复","yield without proxy writes or engine shutdown");
+                    using(var dest=new MockRoute("D",true))
+                    using(var sock=Connect(desk.TestActive.Port,"127.0.0.1:"+dest.Port,"D")){}
+                }
+                for(int i=0;i<6;i++)followTick();
+                Ok(fake.Writes==writes+1 && desk.TestRunning,"dead upstream automatic recovery");
+                fake.Current=new ProxyState{Flags=5,Server="",Bypass=""};
+                followTick();followTick();
+                Ok(fake.Writes==writes+1,"PAC preserved");
+                fake.Current=new ProxyState{Flags=1,Server="",Bypass=""};
+                followTick();followTick();
+                Ok(fake.Writes==writes+2 && desk.TestRunning,"disabled proxy automatic recovery");
+                var old=desk.TestActive;
+                var key=old.Keys.First(k=>k!=old.Primary && !old.Sources.Single(s=>s.Id==k).IsPreset);
+                var node=data.Current(old,key);
+                fake.Current=before;followTick();
+                WithModal(()=>Click(desk.B("PickProxy")),"ProxyPicker",d=>{
+                    var search=Find<TextBox>(d,"ProxyFind");var list=Find<ListBox>(d,"ProxyList");
+                    var apply=Find<Button>(d,"ProxyApply");var check=Find<Button>(d,"ProxyCheck");
+                    var take=Find<CheckBox>(d,"ProxyTake");
+                    Ok(take.IsVisible && take.IsChecked!=true,"takeover opt-in only");
+                    search.Text="unavailable-99d7a40b";
+                    Ok(!apply.IsEnabled && list.Items.Count==0,"empty search cannot activate");
+                    search.Text=old.Name(key)+" "+node.Title;Pump();
+                    Ok(list.Items.Count>0 && apply.IsEnabled,"search across source and node");
+                    DrawWindow(d,"picker",738,545);
+                    desk.CheckFixture=cfg=>{throw new Exception("fake timeout");};
+                    Click(apply);WaitFor(()=>apply.IsEnabled,"test failure");
+                    Ok(desk.TestActive==old && desk.Draft.Primary==old.Primary && fake.Writes==writes+2 &&
+                        Find<TextBlock>(d,"ProxyFeedback").Text.Contains("未切换"),"unreachable node leaves active route and proxy intact");
+                    desk.CheckFixture=cfg=>cfg.Primary==key && cfg.Choices[key]==node.Id && cfg.Items.Count==0?"123 ms":"unexpected";
+                    Click(check);WaitFor(()=>apply.IsEnabled,"test only");
+                    Ok(desk.TestActive==old && fake.Writes==writes+2 && Find<TextBlock>(d,"ProxyFeedback").Text.Contains("123 ms"),
+                        "isolated test does not activate route");
+                    take.IsChecked=true;Click(apply);WaitFor(()=>!d.IsVisible,"commit checked node");
+                });
+                WaitFor(()=>desk.UI<Grid>("Shell").IsEnabled,"picker apply");
+                Ok(desk.TestActive.Primary==key && desk.TestActive.Choices[key]==node.Id && desk.TestActive.Items.Count==old.Items.Count &&
+                    store.Get<Config>("universal").Primary==key,"picker hot reload saves selected node and retains rules");
+                Ok(fake.Writes==writes+3 && fake.Current.Server=="127.0.0.1:"+desk.TestActive.Port,"confirmed one-time takeover");
+                writes++;
+                fake.Current=before;followTick();Click(desk.B("Power"));followTick();
+                Ok(fake.Current.Same(before) && !desk.TestRunning && fake.Writes==writes+2,"manual stop cancels recovery");
             } finally {
                 desk.Cleanup();desk.W.Close();
                 SynchronizationContext.SetSynchronizationContext(original);
